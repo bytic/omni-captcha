@@ -4,6 +4,8 @@ namespace ByTIC\GoogleRecaptcha\Utility;
 
 use ByTIC\GoogleRecaptcha\Config\Config;
 use ByTIC\GoogleRecaptcha\RecaptchaManager;
+use ByTIC\OmniCaptcha\Captcha;
+use ByTIC\OmniCaptcha\CaptchaManager;
 
 /**
  * Class GoogleRecaptcha
@@ -42,7 +44,9 @@ class GoogleRecaptcha
 
     protected static function initManager()
     {
-        self::setManager(RecaptchaManager::fromConfig(static::getConfig()));
+        self::setManager(self::$config === null && CaptchaManager::isConfigured()
+            ? Captcha::getManager()
+            : RecaptchaManager::fromConfig(static::getConfig()));
     }
 
 

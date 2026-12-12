@@ -1,10 +1,11 @@
 {
-  "name": "bytic/google-recaptcha",
+  "name": "bytic/omni-captcha",
   "type": "library",
-  "description": "Google Recaptcha interaction library",
+  "description": "Provider-independent CAPTCHA integration for PHP",
   "keywords": [
-    "facebook",
-    "pixel"
+    "captcha",
+    "recaptcha",
+    "turnstile"
   ],
   "homepage": "https://github.com/bytic/services-google-recaptcha",
   "license": "MIT",
@@ -16,7 +17,8 @@
   ],
   "autoload": {
     "psr-4": {
-      "ByTIC\\GoogleRecaptcha\\": "src"
+      "ByTIC\\GoogleRecaptcha\\": "src",
+      "ByTIC\\OmniCaptcha\\": "src/OmniCaptcha"
     }
   },
   "autoload-dev": {
@@ -28,6 +30,7 @@
   "require": {
     "php": ">=8.0",
     "bytic/container": "^1.0|^2.0",
+    "google/cloud-recaptcha-enterprise": "^1.17.2",
     "google/recaptcha": "^1.3"
   },
   "require-dev": {

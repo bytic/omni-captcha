@@ -2,11 +2,9 @@
 
 namespace ByTIC\GoogleRecaptcha;
 
-use ByTIC\NewRelic\Utility\NewRelic;
+use ByTIC\GoogleRecaptcha\Utility\GoogleRecaptcha;
+use ByTIC\OmniCaptcha\Captcha;
 use Nip\Container\ServiceProviders\Providers\AbstractServiceProvider;
-use Nip\Container\ServiceProviders\Providers\BootableServiceProviderInterface;
-use Nip\Http\Kernel\Kernel;
-use Nip\Http\Kernel\KernelInterface;
 
 /**
  * Class GoogleRecaptchaProvider
@@ -22,12 +20,15 @@ class GoogleRecaptchaProvider extends AbstractServiceProvider
      */
     public function provides()
     {
-        return ['recaptcha'];
+        return ['recaptcha', 'captcha'];
     }
 
     public function register()
     {
         $this->registerAgent();
+        $this->getContainer()->share('captcha', function () {
+            return Captcha::getManager();
+        });
     }
 
     protected function registerAgent()
@@ -35,8 +36,7 @@ class GoogleRecaptchaProvider extends AbstractServiceProvider
         $this->getContainer()->share(
             'recaptcha',
             function () {
-                $agent = NewRelic::getAgent();
-                return $agent;
+                return GoogleRecaptcha::getManager();
             }
         );
     }

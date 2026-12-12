@@ -4,12 +4,13 @@ namespace ByTIC\OmniCaptcha;
 
 use ByTIC\GoogleRecaptcha\RecaptchaManager;
 use ByTIC\OmniCaptcha\Adapters\AdapterInterface;
-use ByTIC\OmniCaptcha\Adapters\EnterpriseAdapter;
-use ByTIC\OmniCaptcha\Adapters\SiteVerifyAdapter;
+use ByTIC\OmniCaptcha\Adapters\CloudflareTurnstile\TurnstileAdapter;
+use ByTIC\OmniCaptcha\Adapters\GoogleEnterprise\EnterpriseAdapter;
+use ByTIC\OmniCaptcha\Adapters\GoogleRecaptcha\RecaptchaAdapter;
 use InvalidArgumentException;
 use Nip\Container\Container;
-use ReCaptcha\Response;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Request;
 
 class CaptchaManager extends RecaptchaManager
 {
@@ -104,10 +105,21 @@ class CaptchaManager extends RecaptchaManager
         $this->adapter = null;
     }
 
-    public function verifyRequest(array $request, ?string $remoteIp = null, ?string $userAgent = null): Response
+    public function verifyRequest(array|Request $request, ?string $remoteIp = null, ?string $userAgent = null): Response
     {
         $field = $this->provider === 'turnstile' ? 'cf-turnstile-response' : 'g-recaptcha-response';
-        return $this->verify($request[$field] ?? null, $remoteIp, $userAgent);
+        if ($request instanceof Request) {
+            $remoteIp = $remoteIp ?? $request->getClientIp();
+            $userAgent = $userAgent ?? $request->headers->get('User-Agent');
+            $data = $request->request->all();
+            $contentType = explode(';', $request->headers->get('Content-Type', ''))[0];
+            if ($request->getFormat(trim($contentType)) === 'json' && $request->getContent() !== '') {
+                $data = $request->toArray();
+            }
+        } else {
+            $data = $request;
+        }
+        return $this->verify($data[$field] ?? null, $remoteIp, $userAgent);
     }
 
     public function render(): string
@@ -150,7 +162,10 @@ class CaptchaManager extends RecaptchaManager
         if ($this->provider === 'enterprise') {
             return $this->adapter = new EnterpriseAdapter($this->requireOption('project_id'), $this->requireOption('site_key'), $action, $score);
         }
-        return $this->adapter = new SiteVerifyAdapter($this->requireOption('secret_key'), $this->provider === 'turnstile', $action, $score);
+        if ($this->provider === 'turnstile') {
+            return $this->adapter = new TurnstileAdapter($this->requireOption('secret_key'));
+        }
+        return $this->adapter = new RecaptchaAdapter($this->requireOption('secret_key'), $action, $score);
     }
 
     private function requireOption(string $name): string

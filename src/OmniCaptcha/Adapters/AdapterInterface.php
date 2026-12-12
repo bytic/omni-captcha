@@ -2,7 +2,7 @@
 
 namespace ByTIC\OmniCaptcha\Adapters;
 
-use ReCaptcha\Response;
+use ByTIC\OmniCaptcha\Response;
 
 interface AdapterInterface
 {

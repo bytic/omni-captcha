@@ -37,7 +37,7 @@ $manager = new CaptchaManager([
 
 ## Usage
 
-Render the widget inside a standard HTML form and verify the submitted request on the server:
+Render the widget inside a standard HTML form and verify the Symfony request on the server:
 
 ```php
 use ByTIC\OmniCaptcha\Captcha;
@@ -45,14 +45,18 @@ use ByTIC\OmniCaptcha\Captcha;
 // Inside the form:
 echo Captcha::render();
 
-// In the form handler:
-$result = Captcha::verifyRequest($_POST, $_SERVER['REMOTE_ADDR'] ?? null, $_SERVER['HTTP_USER_AGENT'] ?? null);
+// In the form handler, where $request is a Symfony HttpFoundation Request:
+$result = Captcha::verifyRequest($request);
 if (!$result->isSuccess()) {
     // Reject the submission; $result->getErrorCodes() provides diagnostic codes.
 }
 ```
 
-Use the same calls with any configured provider. `verify($token, $remoteIp, $userAgent)` is available when the application obtains the token itself. `verifyRequest` reads the selected provider's standard form field and rejects missing or non-string tokens. Pass the client IP only when obtained from a trusted source; the package does not trust forwarded headers automatically.
+Use the same calls with any configured provider. `verifyRequest()` accepts a Symfony request with form or JSON data, or an array such as `$_POST`; it reads the selected provider's standard field and rejects missing or non-string tokens. For Symfony requests, the client IP and user agent are taken from the request; configure Symfony trusted proxies before relying on forwarded headers. Malformed JSON raises a Symfony exception. Array callers may supply a trusted IP and user agent as the second and third arguments. `verify($token, $remoteIp, $userAgent)` is available when the application obtains the token itself.
+
+Both methods return an extensible `ByTIC\OmniCaptcha\Response`, independent of the provider, with `isSuccess()`, `getErrorCodes()`, `getHostname()`, `getAction()`, `getScore()`, and `toArray()`. The response also preserves `getChallengeTs()` and `getApkPackageName()` for existing integrations. Provider-specific values may be empty or null when unavailable. Custom adapters implement `Adapters\AdapterInterface` and may return a subclass of this response.
+
+Provider implementations live under `Adapters/GoogleRecaptcha`, `Adapters/GoogleEnterprise`, and `Adapters/CloudflareTurnstile`; the site-verification transport is shared.
 
 Score-based widgets obtain a fresh token when the form is submitted. They require JavaScript, `requestSubmit`, and one CAPTCHA widget per form. On a client-side error the form is not submitted and a `captcha-error` event is dispatched on the form. If using a content security policy, permit the relevant provider scripts and the inline initialization script. Custom JavaScript/AJAX submissions must obtain and submit a fresh token themselves.
 
@@ -61,5 +65,7 @@ Invalid tokens, action mismatches, and scores below the configured threshold fai
 ## Existing integrations
 
 The `ByTIC\GoogleRecaptcha` namespace, `GoogleRecaptcha::getManager()`, and `verify()->isSuccess()` / `getErrorCodes()` remain available. Existing `recaptcha` configuration and `GOOGLE_RECAPTCHA_*` settings continue to initialize the legacy Google manager when no Omni CAPTCHA provider is configured. Setting `CAPTCHA_PROVIDER` or registering an `omni-captcha` configuration selects the new manager for the existing facade as well. To switch widgets without changing provider-specific application code, replace existing widget markup with `Captcha::render()` and use `verifyRequest()` for form submissions.
+
+The legacy manager still returns `ReCaptcha\Response`. The Omni CAPTCHA manager returns its generic response instead, including when accessed through the legacy facade; migrate any code that type-hints the Google response when enabling an Omni CAPTCHA provider.
 
 The Composer package is now `bytic/omni-captcha`; update the application's dependency name when upgrading.

@@ -5,7 +5,7 @@ namespace ByTIC\OmniCaptcha\Adapters;
 use ReCaptcha\ReCaptcha;
 use ReCaptcha\RequestMethod;
 use ReCaptcha\RequestMethod\Post;
-use ReCaptcha\Response;
+use ByTIC\OmniCaptcha\Response;
 
 class SiteVerifyAdapter implements AdapterInterface
 {
@@ -25,18 +25,24 @@ class SiteVerifyAdapter implements AdapterInterface
     public function verify(string $token, ?string $remoteIp = null, ?string $userAgent = null): Response
     {
         $result = $this->client->verify($token, $remoteIp);
-        if (!$result->isSuccess() || $this->minimumScore === null) {
-            return $result;
-        }
-
-        $errors = [];
-        if ($result->getAction() !== $this->action) {
-            $errors[] = 'action-mismatch';
-        }
+        $errors = $result->getErrorCodes();
         $score = $result->getScore();
-        if ($score === null || !is_finite($score) || $score < $this->minimumScore || $score > 1) {
-            $errors[] = 'score-threshold-not-met';
+        if ($result->isSuccess() && $this->minimumScore !== null) {
+            if ($result->getAction() !== $this->action) {
+                $errors[] = 'action-mismatch';
+            }
+            if ($score === null || !is_finite($score) || $score < $this->minimumScore || $score > 1) {
+                $errors[] = 'score-threshold-not-met';
+            }
         }
-        return $errors ? new Response(false, $errors, $result->getHostname(), $result->getChallengeTs(), '', $score, $result->getAction()) : $result;
+        return new Response(
+            $result->isSuccess() && !$errors,
+            $errors,
+            $result->getHostname() ?? '',
+            $result->getChallengeTs() ?? '',
+            $result->getApkPackageName() ?? '',
+            $score,
+            $result->getAction() ?? ''
+        );
     }
 }

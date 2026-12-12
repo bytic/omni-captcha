@@ -18,7 +18,7 @@ class RecaptchaManager
      * @param $response
      * @return \ReCaptcha\Response
      */
-    public function verify($response): \ReCaptcha\Response
+    public function verify($response)
     {
         return $this->getClient()->verify($response);
     }

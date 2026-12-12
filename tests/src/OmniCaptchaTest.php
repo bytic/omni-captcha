@@ -3,8 +3,9 @@
 namespace ByTIC\GoogleRecaptcha\Tests;
 
 use ByTIC\OmniCaptcha\Adapters\AdapterInterface;
-use ByTIC\OmniCaptcha\Adapters\EnterpriseAdapter;
-use ByTIC\OmniCaptcha\Adapters\SiteVerifyAdapter;
+use ByTIC\OmniCaptcha\Adapters\CloudflareTurnstile\TurnstileAdapter;
+use ByTIC\OmniCaptcha\Adapters\GoogleEnterprise\EnterpriseAdapter;
+use ByTIC\OmniCaptcha\Adapters\GoogleRecaptcha\RecaptchaAdapter;
 use ByTIC\OmniCaptcha\CaptchaManager;
 use ByTIC\OmniCaptcha\Captcha;
 use ByTIC\GoogleRecaptcha\RecaptchaManager;
@@ -19,7 +20,8 @@ use Nip\Container\Container;
 use PHPUnit\Framework\TestCase;
 use ReCaptcha\RequestMethod;
 use ReCaptcha\RequestParameters;
-use ReCaptcha\Response;
+use ByTIC\OmniCaptcha\Response;
+use Symfony\Component\HttpFoundation\Request;
 
 class OmniCaptchaTest extends TestCase
 {
@@ -64,6 +66,45 @@ class OmniCaptchaTest extends TestCase
             Container::setInstance($previous);
             \Nip\Container\Utility\Container::container(true);
         }
+    }
+
+    public function testSymfonyRequestUsesSelectedProviderAndRequestContext(): void
+    {
+        $adapter = new class implements AdapterInterface {
+            public $calls = [];
+
+            public function verify(string $token, ?string $remoteIp = null, ?string $userAgent = null): Response
+            {
+                $this->calls[] = [$token, $remoteIp, $userAgent];
+                return new class(true) extends Response {};
+            }
+        };
+        foreach (['recaptcha' => 'g-recaptcha-response', 'enterprise' => 'g-recaptcha-response', 'turnstile' => 'cf-turnstile-response'] as $provider => $field) {
+            $manager = new CaptchaManager(['provider' => $provider, 'providers' => [$provider => ['mode' => 'checkbox']]], $adapter);
+            $request = Request::create('/', 'POST', [$field => 'form-token'], [], [], [
+                'REMOTE_ADDR' => '192.0.2.1',
+                'HTTP_USER_AGENT' => 'example-agent',
+                'HTTP_X_FORWARDED_FOR' => '203.0.113.1',
+            ]);
+            $result = $manager->verifyRequest($request);
+            self::assertInstanceOf(Response::class, $result);
+            self::assertTrue($result->isSuccess());
+            self::assertSame(['form-token', '192.0.2.1', 'example-agent'], end($adapter->calls));
+
+            $json = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json; charset=UTF-8'], json_encode([$field => 'json-token']));
+            self::assertTrue($manager->verifyRequest($json)->isSuccess());
+            self::assertSame('json-token', end($adapter->calls)[0]);
+            self::assertSame(['missing-input-response'], $manager->verifyRequest(Request::create('/', 'POST', [$field => ['bad']]))->getErrorCodes());
+            self::assertSame(['missing-input-response'], $manager->verifyRequest(Request::create('/', 'POST'))->getErrorCodes());
+        }
+    }
+
+    public function testSymfonyRequestRejectsMalformedJson(): void
+    {
+        $manager = new CaptchaManager(['provider' => 'turnstile']);
+        $request = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json'], '{');
+        $this->expectException(\Symfony\Component\HttpFoundation\Exception\JsonException::class);
+        $manager->verifyRequest($request);
     }
 
     public function testScoreConfigurationIsRequired(): void
@@ -153,9 +194,13 @@ class OmniCaptchaTest extends TestCase
                 return json_encode($this->result);
             }
         };
-        $adapter = new SiteVerifyAdapter('secret', true, 'login', 0.5, $transport);
+        $adapter = new RecaptchaAdapter('secret', 'login', 0.5, $transport);
         $transport->result = ['success' => true, 'action' => 'login', 'score' => 0.8];
-        self::assertTrue($adapter->verify('token', '192.0.2.1')->isSuccess());
+        $response = $adapter->verify('token', '192.0.2.1');
+        self::assertInstanceOf(Response::class, $response);
+        self::assertTrue($response->isSuccess());
+        self::assertSame('login', $response->getAction());
+        self::assertSame(0.8, $response->getScore());
         self::assertSame('192.0.2.1', $transport->data['remoteip']);
         foreach ([
             ['success' => true, 'action' => 'other', 'score' => 0.8],
@@ -166,6 +211,18 @@ class OmniCaptchaTest extends TestCase
             $transport->result = $result;
             self::assertFalse($adapter->verify('token')->isSuccess());
         }
+
+        $turnstile = new TurnstileAdapter('turnstile-secret', $transport);
+        $transport->result = ['success' => true, 'hostname' => 'example.com', 'action' => 'contact'];
+        $result = $turnstile->verify('turnstile-token', '192.0.2.2');
+        self::assertInstanceOf(Response::class, $result);
+        self::assertTrue($result->isSuccess());
+        self::assertSame('example.com', $result->getHostname());
+        self::assertSame('contact', $result->getAction());
+        self::assertSame('turnstile-secret', $transport->data['secret']);
+        self::assertSame('turnstile-token', $transport->data['response']);
+        $transport->result = ['success' => false, 'error-codes' => ['timeout-or-duplicate']];
+        self::assertSame(['timeout-or-duplicate'], $turnstile->verify('token')->getErrorCodes());
     }
 
     public function testEnterpriseAssessmentUsesExpectedActionAndRejectsBadResults(): void
@@ -180,7 +237,11 @@ class OmniCaptchaTest extends TestCase
             return $assessment;
         };
         $adapter = new EnterpriseAdapter('project', 'site', 'login', 0.5, $assess);
-        self::assertTrue($adapter->verify('token', '192.0.2.1')->isSuccess());
+        $response = $adapter->verify('token', '192.0.2.1');
+        self::assertInstanceOf(Response::class, $response);
+        self::assertTrue($response->isSuccess());
+        self::assertSame('login', $response->getAction());
+        self::assertSame('example.com', $response->getHostname());
         $properties->setAction('other');
         self::assertFalse($adapter->verify('token', '192.0.2.1')->isSuccess());
         $properties->setAction('login');

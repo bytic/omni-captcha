@@ -1,6 +1,6 @@
 # Omni CAPTCHA
 
-Provider-independent CAPTCHA verification and form rendering for Google reCAPTCHA, Google Cloud reCAPTCHA Enterprise, and Cloudflare Turnstile. Requires PHP 8.0 or newer.
+Provider-independent CAPTCHA verification and form rendering for Google reCAPTCHA, Google Cloud reCAPTCHA Enterprise, and Cloudflare Turnstile. Requires PHP 8.2 or newer.
 
 ```bash
 composer require bytic/omni-captcha

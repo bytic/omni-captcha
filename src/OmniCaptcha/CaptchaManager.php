@@ -9,6 +9,7 @@ use ByTIC\OmniCaptcha\Adapters\GoogleEnterprise\EnterpriseAdapter;
 use ByTIC\OmniCaptcha\Adapters\GoogleRecaptcha\RecaptchaAdapter;
 use InvalidArgumentException;
 use Nip\Container\Container;
+use ReCaptcha\ReCaptcha;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -30,7 +31,8 @@ class CaptchaManager extends RecaptchaManager
         $this->setSecretKey($this->options['secret_key'] ?? null);
         $this->adapter = $adapter;
         if ($this->provider !== 'turnstile') {
-            $mode = $this->options['mode'] ?? 'checkbox';
+            $mode = $this->options['mode'] ?? ($this->provider === 'enterprise' ? 'score' : 'checkbox');
+            $this->options['mode'] = $mode;
             if (!in_array($mode, ['checkbox', 'score'], true)) {
                 throw new InvalidArgumentException('CAPTCHA mode must be checkbox or score.');
             }
@@ -101,7 +103,14 @@ class CaptchaManager extends RecaptchaManager
     public function setSecretKey(?string $secretKey)
     {
         parent::setSecretKey($secretKey);
+        $this->client = null;
         $this->options['secret_key'] = $secretKey;
+        $this->adapter = null;
+    }
+
+    public function setClient(?ReCaptcha $client): void
+    {
+        parent::setClient($client);
         $this->adapter = null;
     }
 
@@ -146,7 +155,7 @@ class CaptchaManager extends RecaptchaManager
             . 'form.addEventListener("submit",function(event){if(submitting){submitting=false;return;}'
             . 'event.preventDefault();if(pending)return;pending=true;const submitter=event.submitter;input.value="";'
             . 'try{' . $api . '.ready(function(){' . $api . '.execute(' . $key . ',{action:' . $action . '})'
-            . '.then(function(token){input.value=token;pending=false;submitting=true;form.requestSubmit(submitter || undefined);})'
+            . '.then(function(token){input.value=token;pending=false;submitting=true;form.requestSubmit(submitter || undefined);submitting=false;})'
             . '.catch(function(error){pending=false;submitting=false;form.dispatchEvent(new CustomEvent("captcha-error",{detail:error}));});});}'
             . 'catch(error){pending=false;form.dispatchEvent(new CustomEvent("captcha-error",{detail:error}));}});})();</script></span>';
     }
@@ -165,7 +174,8 @@ class CaptchaManager extends RecaptchaManager
         if ($this->provider === 'turnstile') {
             return $this->adapter = new TurnstileAdapter($this->requireOption('secret_key'));
         }
-        return $this->adapter = new RecaptchaAdapter($this->requireOption('secret_key'), $action, $score);
+        $secret = $this->client === null ? $this->requireOption('secret_key') : ($this->getSecretKey() ?? '');
+        return $this->adapter = new RecaptchaAdapter($secret, $action, $score, null, $this->getClient());
     }
 
     private function requireOption(string $name): string

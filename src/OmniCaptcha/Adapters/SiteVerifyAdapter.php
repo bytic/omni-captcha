@@ -13,9 +13,9 @@ class SiteVerifyAdapter implements AdapterInterface
     private $action;
     private $minimumScore;
 
-    public function __construct(string $secret, bool $turnstile = false, ?string $action = null, ?float $minimumScore = null, ?RequestMethod $transport = null)
+    public function __construct(string $secret, bool $turnstile = false, ?string $action = null, ?float $minimumScore = null, ?RequestMethod $transport = null, ?ReCaptcha $client = null)
     {
-        $this->client = new ReCaptcha($secret, $transport ?? ($turnstile
+        $this->client = $client ?? new ReCaptcha($secret, $transport ?? ($turnstile
             ? new Post('https://challenges.cloudflare.com/turnstile/v0/siteverify')
             : new Post()));
         $this->action = $action;

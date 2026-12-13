@@ -36,6 +36,9 @@ trait HasClientTrait
 
     protected function initClient()
     {
+        if (!class_exists(ReCaptcha::class)) {
+            throw new \RuntimeException('CAPTCHA verification requires google/recaptcha; install it with composer require google/recaptcha.');
+        }
         $client = new \ReCaptcha\ReCaptcha($this->getSecretKey());
         $this->setClient($client);
     }

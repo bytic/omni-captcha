@@ -10,11 +10,17 @@ use ByTIC\OmniCaptcha\CaptchaManager;
 use ByTIC\OmniCaptcha\Captcha;
 use ByTIC\GoogleRecaptcha\RecaptchaManager;
 use ByTIC\GoogleRecaptcha\GoogleRecaptchaProvider;
+use ByTIC\OmniCaptcha\OmniRecaptchaProvider;
 use ByTIC\GoogleRecaptcha\Utility\GoogleRecaptcha;
 use Google\Cloud\RecaptchaEnterprise\V1\Assessment;
 use Google\Cloud\RecaptchaEnterprise\V1\CreateAssessmentRequest;
 use Google\Cloud\RecaptchaEnterprise\V1\RiskAnalysis;
 use Google\Cloud\RecaptchaEnterprise\V1\TokenProperties;
+use GuzzleHttp\Client;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
+use GuzzleHttp\Psr7\Response as HttpResponse;
 use Nip\Config\Config;
 use Nip\Container\Container;
 use PHPUnit\Framework\TestCase;
@@ -29,14 +35,26 @@ class OmniCaptchaTest extends TestCase
     {
         $adapter = new class implements AdapterInterface {
             public $token;
+            public $field;
+
+            public function render(): string
+            {
+                return 'adapter-rendered';
+            }
+
+            public function getResponseField(): string
+            {
+                return $this->field;
+            }
 
             public function verify(string $token, ?string $remoteIp = null, ?string $userAgent = null): Response
             {
                 $this->token = $token;
-                return new Response(true);
+                return new Response($token !== '');
             }
         };
         foreach (['recaptcha' => 'g-recaptcha-response', 'enterprise' => 'g-recaptcha-response', 'turnstile' => 'cf-turnstile-response'] as $provider => $field) {
+            $adapter->field = $field;
             $manager = new CaptchaManager([
                 'provider' => $provider,
                 'providers' => [$provider => ['site_key' => 'site"<key', 'mode' => 'checkbox']],
@@ -44,8 +62,14 @@ class OmniCaptchaTest extends TestCase
             self::assertTrue($manager->verifyRequest([$field => 'the-token'])->isSuccess());
             self::assertSame('the-token', $adapter->token);
             self::assertFalse($manager->verifyRequest([$field => ['bad']])->isSuccess());
-            self::assertStringContainsString('site&quot;&lt;key', $manager->render());
-            self::assertStringContainsString($provider === 'turnstile' ? 'cf-turnstile' : 'g-recaptcha', $manager->render());
+            self::assertSame('adapter-rendered', $manager->render());
+            $actual = new CaptchaManager([
+                'provider' => $provider,
+                'providers' => [$provider => ['site_key' => 'site"<key', 'mode' => 'checkbox']],
+            ]);
+            self::assertSame($field, $actual->getResponseField());
+            self::assertStringContainsString('site&quot;&lt;key', $actual->render());
+            self::assertStringContainsString($provider === 'turnstile' ? 'cf-turnstile' : 'g-recaptcha', $actual->render());
         }
     }
 
@@ -72,14 +96,28 @@ class OmniCaptchaTest extends TestCase
     {
         $adapter = new class implements AdapterInterface {
             public $calls = [];
+            public $field;
+
+            public function render(): string
+            {
+                return '';
+            }
+
+            public function getResponseField(): string
+            {
+                return $this->field;
+            }
 
             public function verify(string $token, ?string $remoteIp = null, ?string $userAgent = null): Response
             {
                 $this->calls[] = [$token, $remoteIp, $userAgent];
-                return new class(true) extends Response {};
+                return $token === ''
+                    ? new Response(false, ['missing-input-response'])
+                    : new class(true) extends Response {};
             }
         };
         foreach (['recaptcha' => 'g-recaptcha-response', 'enterprise' => 'g-recaptcha-response', 'turnstile' => 'cf-turnstile-response'] as $provider => $field) {
+            $adapter->field = $field;
             $manager = new CaptchaManager(['provider' => $provider, 'providers' => [$provider => ['mode' => 'checkbox']]], $adapter);
             $request = Request::create('/', 'POST', [$field => 'form-token'], [], [], [
                 'REMOTE_ADDR' => '192.0.2.1',
@@ -113,6 +151,109 @@ class OmniCaptchaTest extends TestCase
         new CaptchaManager(['provider' => 'enterprise', 'providers' => ['enterprise' => [
             'mode' => 'score', 'action' => 'login',
         ]]]);
+    }
+
+    public function testManagerDelegatesRenderingAndVerificationToInjectedAdapter(): void
+    {
+        $adapter = new class implements AdapterInterface {
+            public $result;
+            public $arguments;
+
+            public function __construct()
+            {
+                $this->result = new Response(true);
+            }
+
+            public function render(): string
+            {
+                return 'custom widget';
+            }
+
+            public function getResponseField(): string
+            {
+                return 'custom-response';
+            }
+
+            public function verify(string $token, ?string $remoteIp = null, ?string $userAgent = null): Response
+            {
+                $this->arguments = [$token, $remoteIp, $userAgent];
+                return $this->result;
+            }
+        };
+        $manager = new CaptchaManager(['provider' => 'turnstile'], $adapter);
+        self::assertSame('custom widget', $manager->render());
+        self::assertSame($adapter->result, $manager->verifyRequest(['custom-response' => 'token'], '192.0.2.1', 'agent'));
+        self::assertSame(['token', '192.0.2.1', 'agent'], $adapter->arguments);
+        self::assertSame($adapter->result, $manager->verify(null));
+        self::assertSame(['', null, null], $adapter->arguments);
+    }
+
+    public function testWidgetRenderingDoesNotRequireServerCredentials(): void
+    {
+        foreach (['recaptcha', 'enterprise', 'turnstile'] as $provider) {
+            $manager = new CaptchaManager(['provider' => $provider, 'providers' => [$provider => ['site_key' => 'site', 'mode' => 'checkbox']]]);
+            self::assertStringContainsString('site', $manager->render());
+            try {
+                $manager->verify('token');
+                self::fail('Verification without server credentials should fail.');
+            } catch (\RuntimeException $exception) {
+                self::assertStringContainsString('Missing CAPTCHA configuration:', $exception->getMessage());
+            }
+        }
+    }
+
+    /**
+     * @runInSeparateProcess
+     */
+    public function testProviderSdksAreOptionalUntilVerification(): void
+    {
+        class_exists(RecaptchaAdapter::class);
+        class_exists(TurnstileAdapter::class);
+        class_exists(EnterpriseAdapter::class);
+        class_exists(RecaptchaManager::class);
+        class_exists(\ByTIC\OmniCaptcha\Adapters\GoogleWidget::class);
+        self::assertFalse(class_exists(\ReCaptcha\ReCaptcha::class, false));
+        self::assertFalse(class_exists(\Google\Cloud\RecaptchaEnterprise\V1\Client\RecaptchaEnterpriseServiceClient::class, false));
+
+        $loaders = spl_autoload_functions();
+        foreach ($loaders as $loader) {
+            spl_autoload_unregister($loader);
+        }
+        try {
+            $cases = [
+                new RecaptchaAdapter('secret', null, null, null, 'site'),
+                new TurnstileAdapter('secret', null, 'site'),
+                new EnterpriseAdapter('project', 'site', null, null),
+            ];
+            $errors = [];
+            $widgets = [];
+            foreach ($cases as $adapter) {
+                $widgets[] = $adapter->render();
+                try {
+                    $adapter->verify('token');
+                    $errors[] = '';
+                } catch (\RuntimeException $exception) {
+                    $errors[] = $exception->getMessage();
+                }
+            }
+            try {
+                (new RecaptchaManager())->getClient();
+                $errors[] = '';
+            } catch (\RuntimeException $exception) {
+                $errors[] = $exception->getMessage();
+            }
+        } finally {
+            foreach ($loaders as $loader) {
+                spl_autoload_register($loader);
+            }
+        }
+        foreach ($widgets as $widget) {
+            self::assertStringContainsString('site', $widget);
+        }
+        self::assertStringContainsString('google/recaptcha', $errors[0]);
+        self::assertStringContainsString('guzzlehttp/guzzle', $errors[1]);
+        self::assertStringContainsString('google/cloud-recaptcha-enterprise', $errors[2]);
+        self::assertStringContainsString('google/recaptcha', $errors[3]);
     }
 
     public function testLegacyFacadeUsesConfiguredProvider(): void
@@ -157,11 +298,12 @@ class OmniCaptchaTest extends TestCase
         GoogleRecaptcha::setConfig(null);
         GoogleRecaptcha::setManager(null);
         try {
-            $provider = new GoogleRecaptchaProvider();
+            $provider = new OmniRecaptchaProvider();
             $provider->setContainer($container);
             $provider->register();
             self::assertInstanceOf(CaptchaManager::class, $container->get('captcha'));
             self::assertSame($container->get('captcha'), $container->get('recaptcha'));
+            self::assertInstanceOf(OmniRecaptchaProvider::class, new GoogleRecaptchaProvider());
         } finally {
             Captcha::setManager(null);
             GoogleRecaptcha::setManager(null);
@@ -212,17 +354,61 @@ class OmniCaptchaTest extends TestCase
             self::assertFalse($adapter->verify('token')->isSuccess());
         }
 
-        $turnstile = new TurnstileAdapter('turnstile-secret', $transport);
-        $transport->result = ['success' => true, 'hostname' => 'example.com', 'action' => 'contact'];
-        $result = $turnstile->verify('turnstile-token', '192.0.2.2');
-        self::assertInstanceOf(Response::class, $result);
+    }
+
+    public function testTurnstilePostsToCloudflareAndMapsResponse(): void
+    {
+        $history = [];
+        $handler = new MockHandler([
+            new HttpResponse(200, [], '{"success":true,"hostname":"example.com","action":"contact","challenge_ts":"2026-01-01T00:00:00Z"}'),
+            new HttpResponse(200, [], '{"success":false,"error-codes":["timeout-or-duplicate"]}'),
+        ]);
+        $stack = HandlerStack::create($handler);
+        $stack->push(Middleware::history($history));
+        $adapter = new TurnstileAdapter('secret', new Client(['handler' => $stack]), 'site');
+        $result = $adapter->verify('token', '192.0.2.2');
         self::assertTrue($result->isSuccess());
         self::assertSame('example.com', $result->getHostname());
         self::assertSame('contact', $result->getAction());
-        self::assertSame('turnstile-secret', $transport->data['secret']);
-        self::assertSame('turnstile-token', $transport->data['response']);
-        $transport->result = ['success' => false, 'error-codes' => ['timeout-or-duplicate']];
-        self::assertSame(['timeout-or-duplicate'], $turnstile->verify('token')->getErrorCodes());
+        self::assertSame('2026-01-01T00:00:00Z', $result->getChallengeTs());
+        self::assertSame('POST', $history[0]['request']->getMethod());
+        self::assertSame('https://challenges.cloudflare.com/turnstile/v0/siteverify', (string) $history[0]['request']->getUri());
+        self::assertSame(['secret' => 'secret', 'response' => 'token', 'remoteip' => '192.0.2.2'], json_decode((string) $history[0]['request']->getBody(), true));
+        self::assertSame(['timeout-or-duplicate'], $adapter->verify('token')->getErrorCodes());
+        self::assertSame(['secret' => 'secret', 'response' => 'token'], json_decode((string) $history[1]['request']->getBody(), true));
+        self::assertFalse($adapter->verify('')->isSuccess());
+    }
+
+    /**
+     * @runInSeparateProcess
+     */
+    public function testTurnstileVerificationDoesNotLoadGoogleSdk(): void
+    {
+        self::assertFalse(class_exists(\ReCaptcha\ReCaptcha::class, false));
+        $client = new Client(['handler' => HandlerStack::create(new MockHandler([
+            new HttpResponse(200, [], '{"success":true}'),
+        ]))]);
+        self::assertTrue((new TurnstileAdapter('secret', $client))->verify('token')->isSuccess());
+        self::assertFalse(class_exists(\ReCaptcha\ReCaptcha::class, false));
+    }
+
+    public function testTurnstileRejectsMalformedAndUnsuccessfulResponses(): void
+    {
+        foreach ([
+            new HttpResponse(200, [], 'invalid json'),
+            new HttpResponse(200, [], '{"success":"true"}'),
+            new HttpResponse(200, [], '{"success":true,"error-codes":["error"]}'),
+            new HttpResponse(200, [], '{"success":false,"error-codes":"error"}'),
+            new HttpResponse(503, [], '{"success":true}'),
+        ] as $httpResponse) {
+            $adapter = new TurnstileAdapter('secret', new Client(['handler' => HandlerStack::create(new MockHandler([$httpResponse]))]));
+            try {
+                $adapter->verify('token');
+                self::fail('Invalid response should throw.');
+            } catch (\RuntimeException | \GuzzleHttp\Exception\GuzzleException $exception) {
+                self::assertNotSame('', $exception->getMessage());
+            }
+        }
     }
 
     public function testEnterpriseAssessmentUsesExpectedActionAndRejectsBadResults(): void

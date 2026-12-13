@@ -9,7 +9,6 @@ use ByTIC\OmniCaptcha\Adapters\GoogleEnterprise\EnterpriseAdapter;
 use ByTIC\OmniCaptcha\Adapters\GoogleRecaptcha\RecaptchaAdapter;
 use InvalidArgumentException;
 use Nip\Container\Container;
-use RuntimeException;
 use Symfony\Component\HttpFoundation\Request;
 
 class CaptchaManager extends RecaptchaManager
@@ -85,10 +84,7 @@ class CaptchaManager extends RecaptchaManager
 
     public function verify($response, ?string $remoteIp = null, ?string $userAgent = null): Response
     {
-        if (!is_string($response) || $response === '') {
-            return new Response(false, ['missing-input-response']);
-        }
-        return $this->getAdapter()->verify($response, $remoteIp, $userAgent);
+        return $this->getAdapter()->verify(is_string($response) ? $response : '', $remoteIp, $userAgent);
     }
 
     public function setSiteKey(?string $siteKey)
@@ -107,48 +103,18 @@ class CaptchaManager extends RecaptchaManager
 
     public function verifyRequest(array|Request $request, ?string $remoteIp = null, ?string $userAgent = null): Response
     {
-        $field = $this->provider === 'turnstile' ? 'cf-turnstile-response' : 'g-recaptcha-response';
-        if ($request instanceof Request) {
-            $remoteIp = $remoteIp ?? $request->getClientIp();
-            $userAgent = $userAgent ?? $request->headers->get('User-Agent');
-            $data = $request->request->all();
-            $contentType = explode(';', $request->headers->get('Content-Type', ''))[0];
-            if ($request->getFormat(trim($contentType)) === 'json' && $request->getContent() !== '') {
-                $data = $request->toArray();
-            }
-        } else {
-            $data = $request;
-        }
-        return $this->verify($data[$field] ?? null, $remoteIp, $userAgent);
+        [$data, $remoteIp, $userAgent] = $this->extractRequestData($request, $remoteIp, $userAgent);
+        return $this->verify($data[$this->getResponseField()] ?? null, $remoteIp, $userAgent);
+    }
+
+    public function getResponseField(): string
+    {
+        return $this->getAdapter()->getResponseField();
     }
 
     public function render(): string
     {
-        $siteKey = $this->requireOption('site_key');
-        $escaped = htmlspecialchars($siteKey, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        if ($this->provider === 'turnstile') {
-            return '<div class="cf-turnstile" data-sitekey="' . $escaped . '"></div>'
-                . '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>';
-        }
-        $enterprise = $this->provider === 'enterprise';
-        $script = 'https://www.google.com/recaptcha/' . ($enterprise ? 'enterprise.js' : 'api.js');
-        if (($this->options['mode'] ?? 'checkbox') === 'checkbox') {
-            return '<div class="g-recaptcha" data-sitekey="' . $escaped . '"></div>'
-                . '<script src="' . $script . '" async defer></script>';
-        }
-        $key = json_encode($siteKey, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
-        $action = json_encode($this->options['action'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
-        $api = $enterprise ? 'grecaptcha.enterprise' : 'grecaptcha';
-        return '<span><input type="hidden" name="g-recaptcha-response">'
-            . '<script src="' . $script . '?render=' . rawurlencode($siteKey) . '"></script>'
-            . '<script>(function(){const widget=document.currentScript.parentElement,form=widget.closest("form"),input=widget.querySelector("input");'
-            . 'if(!form)throw new Error("CAPTCHA must be inside a form");let submitting=false,pending=false;'
-            . 'form.addEventListener("submit",function(event){if(submitting){submitting=false;return;}'
-            . 'event.preventDefault();if(pending)return;pending=true;const submitter=event.submitter;input.value="";'
-            . 'try{' . $api . '.ready(function(){' . $api . '.execute(' . $key . ',{action:' . $action . '})'
-            . '.then(function(token){input.value=token;pending=false;submitting=true;form.requestSubmit(submitter || undefined);})'
-            . '.catch(function(error){pending=false;submitting=false;form.dispatchEvent(new CustomEvent("captcha-error",{detail:error}));});});}'
-            . 'catch(error){pending=false;form.dispatchEvent(new CustomEvent("captcha-error",{detail:error}));}});})();</script></span>';
+        return $this->getAdapter()->render();
     }
 
     private function getAdapter(): AdapterInterface
@@ -160,20 +126,11 @@ class CaptchaManager extends RecaptchaManager
         $action = $scoreMode ? $this->options['action'] : null;
         $score = $scoreMode ? (float) $this->options['minimum_score'] : null;
         if ($this->provider === 'enterprise') {
-            return $this->adapter = new EnterpriseAdapter($this->requireOption('project_id'), $this->requireOption('site_key'), $action, $score);
+            return $this->adapter = new EnterpriseAdapter($this->options['project_id'] ?? null, $this->getSiteKey(), $action, $score);
         }
         if ($this->provider === 'turnstile') {
-            return $this->adapter = new TurnstileAdapter($this->requireOption('secret_key'));
+            return $this->adapter = new TurnstileAdapter($this->getSecretKey(), null, $this->getSiteKey());
         }
-        return $this->adapter = new RecaptchaAdapter($this->requireOption('secret_key'), $action, $score);
-    }
-
-    private function requireOption(string $name): string
-    {
-        $value = $this->options[$name] ?? null;
-        if (!is_string($value) || $value === '') {
-            throw new RuntimeException('Missing CAPTCHA configuration: ' . $name);
-        }
-        return $value;
+        return $this->adapter = new RecaptchaAdapter($this->getSecretKey(), $action, $score, null, $this->getSiteKey());
     }
 }

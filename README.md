@@ -6,6 +6,21 @@ Provider-independent CAPTCHA verification and form rendering for Google reCAPTCH
 composer require bytic/omni-captcha
 ```
 
+Install the SDK for the provider you use:
+
+```bash
+# Google reCAPTCHA
+composer require google/recaptcha
+
+# Google Cloud reCAPTCHA Enterprise
+composer require google/cloud-recaptcha-enterprise
+
+# Cloudflare Turnstile
+composer require guzzlehttp/guzzle
+```
+
+The Turnstile adapter verifies tokens directly with Cloudflare using Guzzle; it does not require a Google SDK. Rendering widgets does not require the provider SDK.
+
 ## Configuration
 
 Select `recaptcha`, `enterprise`, or `turnstile` with `CAPTCHA_PROVIDER`. The defaults are in [config/omni-captcha.php](config/omni-captcha.php). Copy that file to your application's configuration directory as `omni-captcha.php`, or configure these environment variables:
@@ -22,7 +37,7 @@ For Google providers, `GOOGLE_RECAPTCHA_MODE` is `checkbox` or `score` (defaults
 
 For Enterprise, grant the application identity permission to create assessments, enable the reCAPTCHA Enterprise API, and configure [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials). Do not expose credentials or secret keys to the browser.
 
-Applications using the Nip container can register `ByTIC\GoogleRecaptcha\GoogleRecaptchaProvider` and resolve the manager as `captcha`. The application configuration repository may override the `omni-captcha` configuration array. Explicit construction is also available:
+Applications using the Nip container can register `ByTIC\OmniCaptcha\OmniRecaptchaProvider` and resolve the manager as `captcha`. The application configuration repository may override the `omni-captcha` configuration array. Explicit construction is also available:
 
 ```php
 use ByTIC\OmniCaptcha\CaptchaManager;
@@ -56,7 +71,11 @@ Use the same calls with any configured provider. `verifyRequest()` accepts a Sym
 
 Both methods return an extensible `ByTIC\OmniCaptcha\Response`, independent of the provider, with `isSuccess()`, `getErrorCodes()`, `getHostname()`, `getAction()`, `getScore()`, and `toArray()`. The response also preserves `getChallengeTs()` and `getApkPackageName()` for existing integrations. Provider-specific values may be empty or null when unavailable. Custom adapters implement `Adapters\AdapterInterface` and may return a subclass of this response.
 
-Provider implementations live under `Adapters/GoogleRecaptcha`, `Adapters/GoogleEnterprise`, and `Adapters/CloudflareTurnstile`; the site-verification transport is shared.
+The manager delegates widget rendering, response-field selection, and verification to the configured adapter.
+
+Provider implementations live under `Adapters/GoogleRecaptcha`, `Adapters/GoogleEnterprise`, and `Adapters/CloudflareTurnstile`.
+
+For Nip forms, `ByTIC\OmniCaptcha\Forms\FormHasCaptchaTrait` provides `renderCaptcha()` and `processValidationCaptcha($request)`; the latter accepts a Symfony request or an array and defaults to `$_POST`. Call it from the form's validation hook and render its markup inside the form. It adds a form error when verification fails.
 
 Score-based widgets obtain a fresh token when the form is submitted. They require JavaScript, `requestSubmit`, and one CAPTCHA widget per form. On a client-side error the form is not submitted and a `captcha-error` event is dispatched on the form. If using a content security policy, permit the relevant provider scripts and the inline initialization script. Custom JavaScript/AJAX submissions must obtain and submit a fresh token themselves.
 
@@ -67,5 +86,9 @@ Invalid tokens, action mismatches, and scores below the configured threshold fai
 The `ByTIC\GoogleRecaptcha` namespace, `GoogleRecaptcha::getManager()`, and `verify()->isSuccess()` / `getErrorCodes()` remain available. Existing `recaptcha` configuration and `GOOGLE_RECAPTCHA_*` settings continue to initialize the legacy Google manager when no Omni CAPTCHA provider is configured. Setting `CAPTCHA_PROVIDER` or registering an `omni-captcha` configuration selects the new manager for the existing facade as well. To switch widgets without changing provider-specific application code, replace existing widget markup with `Captcha::render()` and use `verifyRequest()` for form submissions.
 
 The legacy manager still returns `ReCaptcha\Response`. The Omni CAPTCHA manager returns its generic response instead, including when accessed through the legacy facade; migrate any code that type-hints the Google response when enabling an Omni CAPTCHA provider.
+
+Existing forms using `FomHasRecaptchaTrait`, `initRecaptcha()`, and `processValidationRecaptcha()` continue to accept the legacy `recaptchaResponse` field as well as the configured provider's native field. New forms can use `FormHasCaptchaTrait` instead.
+
+The old `ByTIC\GoogleRecaptcha\GoogleRecaptchaProvider` remains available as a compatibility alias for `OmniRecaptchaProvider`.
 
 The Composer package is now `bytic/omni-captcha`; update the application's dependency name when upgrading.

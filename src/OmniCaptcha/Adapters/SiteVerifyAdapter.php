@@ -7,23 +7,41 @@ use ReCaptcha\RequestMethod;
 use ReCaptcha\RequestMethod\Post;
 use ByTIC\OmniCaptcha\Response;
 
-class SiteVerifyAdapter implements AdapterInterface
+class SiteVerifyAdapter
 {
     private $client;
+    private $secret;
+    private $transport;
+    private $turnstile;
     private $action;
     private $minimumScore;
 
-    public function __construct(string $secret, bool $turnstile = false, ?string $action = null, ?float $minimumScore = null, ?RequestMethod $transport = null)
+    public function __construct(?string $secret, bool $turnstile = false, ?string $action = null, ?float $minimumScore = null, ?RequestMethod $transport = null)
     {
-        $this->client = new ReCaptcha($secret, $transport ?? ($turnstile
-            ? new Post('https://challenges.cloudflare.com/turnstile/v0/siteverify')
-            : new Post()));
+        $this->secret = $secret;
+        $this->transport = $transport;
+        $this->turnstile = $turnstile;
         $this->action = $action;
         $this->minimumScore = $minimumScore;
     }
 
     public function verify(string $token, ?string $remoteIp = null, ?string $userAgent = null): Response
     {
+        if ($token === '') {
+            return new Response(false, ['missing-input-response']);
+        }
+        if ($this->client === null) {
+            if ($this->secret === null || $this->secret === '') {
+                throw new \RuntimeException('Missing CAPTCHA configuration: secret_key');
+            }
+            if (!class_exists(ReCaptcha::class)) {
+                throw new \RuntimeException('CAPTCHA verification requires google/recaptcha; install it with composer require google/recaptcha.');
+            }
+            $transport = $this->transport ?? ($this->turnstile
+                ? new Post('https://challenges.cloudflare.com/turnstile/v0/siteverify')
+                : new Post());
+            $this->client = new ReCaptcha($this->secret, $transport);
+        }
         $result = $this->client->verify($token, $remoteIp);
         $errors = $result->getErrorCodes();
         $score = $result->getScore();

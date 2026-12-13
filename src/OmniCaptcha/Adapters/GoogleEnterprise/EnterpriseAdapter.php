@@ -3,6 +3,7 @@
 namespace ByTIC\OmniCaptcha\Adapters\GoogleEnterprise;
 
 use ByTIC\OmniCaptcha\Adapters\AdapterInterface;
+use ByTIC\OmniCaptcha\Adapters\GoogleWidget;
 use Google\Cloud\RecaptchaEnterprise\V1\Assessment;
 use Google\Cloud\RecaptchaEnterprise\V1\Client\RecaptchaEnterpriseServiceClient;
 use Google\Cloud\RecaptchaEnterprise\V1\CreateAssessmentRequest;
@@ -18,7 +19,7 @@ class EnterpriseAdapter implements AdapterInterface
     private $assess;
     private $client;
 
-    public function __construct(string $project, string $siteKey, ?string $action, ?float $minimumScore, ?callable $assess = null)
+    public function __construct(?string $project, ?string $siteKey, ?string $action, ?float $minimumScore, ?callable $assess = null)
     {
         $this->project = $project;
         $this->siteKey = $siteKey;
@@ -27,10 +28,29 @@ class EnterpriseAdapter implements AdapterInterface
         $this->assess = $assess;
     }
 
+    public function render(): string
+    {
+        return GoogleWidget::render($this->siteKey, $this->action, true);
+    }
+
+    public function getResponseField(): string
+    {
+        return 'g-recaptcha-response';
+    }
+
     public function verify(string $token, ?string $remoteIp = null, ?string $userAgent = null): Response
     {
         if ($token === '') {
             return new Response(false, ['missing-input-response']);
+        }
+        if ($this->project === null || $this->project === '') {
+            throw new \RuntimeException('Missing CAPTCHA configuration: project_id');
+        }
+        if ($this->siteKey === null || $this->siteKey === '') {
+            throw new \RuntimeException('Missing CAPTCHA configuration: site_key');
+        }
+        if (!class_exists(RecaptchaEnterpriseServiceClient::class)) {
+            throw new \RuntimeException('Enterprise verification requires google/cloud-recaptcha-enterprise; install it with composer require google/cloud-recaptcha-enterprise.');
         }
         $event = (new Event())->setToken($token)->setSiteKey($this->siteKey);
         if ($this->action !== null) {

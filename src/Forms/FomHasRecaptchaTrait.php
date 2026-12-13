@@ -3,7 +3,7 @@
 namespace ByTIC\GoogleRecaptcha\Forms;
 
 use ByTIC\GoogleRecaptcha\Utility\GoogleRecaptcha;
-use ByTIC\OmniCaptcha\CaptchaManager;
+use ByTIC\OmniCaptcha\Forms\FormHasCaptchaTrait;
 
 /**
  * Trait FomHasRecaptchaTrait
@@ -11,6 +11,8 @@ use ByTIC\OmniCaptcha\CaptchaManager;
  */
 trait FomHasRecaptchaTrait
 {
+    use FormHasCaptchaTrait;
+
     protected function initRecaptcha()
     {
         $this->addHidden('recaptchaResponse', 'recaptchaResponse', false);
@@ -19,14 +21,16 @@ trait FomHasRecaptchaTrait
 
     protected function processValidationRecaptcha()
     {
-        $manager = GoogleRecaptcha::getManager();
-        $hasNativeToken = isset($_POST['g-recaptcha-response']) || isset($_POST['cf-turnstile-response']);
-        $resp = $manager instanceof CaptchaManager && $hasNativeToken
-            ? $manager->verifyRequest($_POST)
-            : $manager->verify($_POST['recaptchaResponse'] ?? '');
-        if (!$resp->isSuccess()) {
-            $errors = $resp->getErrorCodes();
-            $this->addError("Eroare validare email. Va rugam sa mai incercati!");
+        $request = $_POST;
+        $field = $this->getCaptchaManager()->getResponseField();
+        if (!array_key_exists($field, $request) && array_key_exists('recaptchaResponse', $request)) {
+            $request[$field] = $request['recaptchaResponse'];
         }
+        $this->processValidationCaptcha($request);
+    }
+
+    protected function getCaptchaManager()
+    {
+        return GoogleRecaptcha::getManager();
     }
 }

@@ -68,4 +68,6 @@ The `ByTIC\GoogleRecaptcha` namespace, `GoogleRecaptcha::getManager()`, and `ver
 
 The legacy manager still returns `ReCaptcha\Response`. The Omni CAPTCHA manager returns its generic response instead, including when accessed through the legacy facade; migrate any code that type-hints the Google response when enabling an Omni CAPTCHA provider.
 
+For reCAPTCHA, the Omni CAPTCHA manager reuses `getClient()` / `setClient()` and preserves configured hostname checks. As with the legacy manager, changing the secret does not replace an initialized client; use `setClient()` with a replacement client and reapply its verification checks when rotating credentials.
+
 The Composer package is now `bytic/omni-captcha`; update the application's dependency name when upgrading.

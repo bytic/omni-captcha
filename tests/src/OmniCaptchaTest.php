@@ -55,7 +55,23 @@ class OmniCaptchaTest extends TestCase
         self::assertSame(['hostname-mismatch'], $injected->verify('injected-token')->getErrorCodes());
 
         $manager->setSecretKey('changed-secret');
-        self::assertNotSame($replacement, $manager->getClient());
+        self::assertSame($replacement, $manager->getClient());
+        self::assertSame(['hostname-mismatch'], $manager->verify('after-secret-change')->getErrorCodes());
+    }
+
+    public function testLegacyClientInitializationPreservesInjectedAdapter(): void
+    {
+        $adapter = new class implements AdapterInterface {
+            public function verify(string $token, ?string $remoteIp = null, ?string $userAgent = null): Response
+            {
+                return new Response(true, [], 'injected.example');
+            }
+        };
+        $manager = new CaptchaManager(['providers' => ['recaptcha' => ['secret_key' => 'secret']]], $adapter);
+        $manager->getClient()->setExpectedHostname('expected.example');
+        self::assertSame('injected.example', $manager->verify('token')->getHostname());
+        $manager->setClient(new \ReCaptcha\ReCaptcha('replacement-secret'));
+        self::assertSame('injected.example', $manager->verify('token')->getHostname());
     }
 
     public function testProviderSpecificRequestFieldsAndWidget(): void

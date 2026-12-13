@@ -18,6 +18,7 @@ class CaptchaManager extends RecaptchaManager
     private $provider;
     private $options;
     private $adapter;
+    private $customAdapter = false;
 
     public function __construct(array $config, ?AdapterInterface $adapter = null)
     {
@@ -30,6 +31,7 @@ class CaptchaManager extends RecaptchaManager
         $this->setSiteKey($this->options['site_key'] ?? null);
         $this->setSecretKey($this->options['secret_key'] ?? null);
         $this->adapter = $adapter;
+        $this->customAdapter = $adapter !== null;
         if ($this->provider !== 'turnstile') {
             $mode = $this->options['mode'] ?? ($this->provider === 'enterprise' ? 'score' : 'checkbox');
             $this->options['mode'] = $mode;
@@ -98,20 +100,23 @@ class CaptchaManager extends RecaptchaManager
         parent::setSiteKey($siteKey);
         $this->options['site_key'] = $siteKey;
         $this->adapter = null;
+        $this->customAdapter = false;
     }
 
     public function setSecretKey(?string $secretKey)
     {
         parent::setSecretKey($secretKey);
-        $this->client = null;
         $this->options['secret_key'] = $secretKey;
         $this->adapter = null;
+        $this->customAdapter = false;
     }
 
     public function setClient(?ReCaptcha $client): void
     {
         parent::setClient($client);
-        $this->adapter = null;
+        if (!$this->customAdapter) {
+            $this->adapter = null;
+        }
     }
 
     public function verifyRequest(array|Request $request, ?string $remoteIp = null, ?string $userAgent = null): Response

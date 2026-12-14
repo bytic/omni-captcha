@@ -1,12 +1,12 @@
 <?php
 
-namespace ByTIC\GoogleRecaptcha\Manager\Traits;
+namespace ByTIC\OmniCaptcha\Manager\Traits;
 
-use ByTIC\GoogleRecaptcha\Config\Config;
+use ByTIC\OmniCaptcha\Config\Config;
 
 /**
  * Trait HasConfigTrait
- * @package ByTIC\GoogleRecaptcha\Manager\Traits
+ * @package ByTIC\OmniCaptcha\Manager\Traits
  */
 trait HasConfigTrait
 {

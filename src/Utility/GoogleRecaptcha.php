@@ -1,15 +1,15 @@
 <?php
 
-namespace ByTIC\GoogleRecaptcha\Utility;
+namespace ByTIC\OmniCaptcha\Utility;
 
-use ByTIC\GoogleRecaptcha\Config\Config;
-use ByTIC\GoogleRecaptcha\RecaptchaManager;
+use ByTIC\OmniCaptcha\Config\Config;
+use ByTIC\OmniCaptcha\RecaptchaManager;
 use ByTIC\OmniCaptcha\Captcha;
 use ByTIC\OmniCaptcha\CaptchaManager;
 
 /**
  * Class GoogleRecaptcha
- * @package ByTIC\GoogleRecaptcha\Utility
+ * @package ByTIC\OmniCaptcha\Utility
  */
 class GoogleRecaptcha
 {

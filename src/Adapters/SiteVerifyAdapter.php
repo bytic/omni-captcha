@@ -15,12 +15,15 @@ class SiteVerifyAdapter
     private $turnstile;
     private $action;
     private $minimumScore;
+    private $clientFactory;
 
-    public function __construct(?string $secret, bool $turnstile = false, ?string $action = null, ?float $minimumScore = null, ?RequestMethod $transport = null)
+    public function __construct(?string $secret, bool $turnstile = false, ?string $action = null, ?float $minimumScore = null, ?RequestMethod $transport = null, ?ReCaptcha $client = null, ?callable $clientFactory = null)
     {
         $this->secret = $secret;
         $this->transport = $transport;
         $this->turnstile = $turnstile;
+        $this->client = $client;
+        $this->clientFactory = $clientFactory;
         $this->action = $action;
         $this->minimumScore = $minimumScore;
     }
@@ -37,10 +40,14 @@ class SiteVerifyAdapter
             if (!class_exists(ReCaptcha::class)) {
                 throw new \RuntimeException('CAPTCHA verification requires google/recaptcha; install it with composer require google/recaptcha.');
             }
-            $transport = $this->transport ?? ($this->turnstile
-                ? new Post('https://challenges.cloudflare.com/turnstile/v0/siteverify')
-                : new Post());
-            $this->client = new ReCaptcha($this->secret, $transport);
+            if ($this->clientFactory !== null) {
+                $this->client = ($this->clientFactory)();
+            } else {
+                $transport = $this->transport ?? ($this->turnstile
+                    ? new Post('https://challenges.cloudflare.com/turnstile/v0/siteverify')
+                    : new Post());
+                $this->client = new ReCaptcha($this->secret, $transport);
+            }
         }
         $result = $this->client->verify($token, $remoteIp);
         $errors = $result->getErrorCodes();

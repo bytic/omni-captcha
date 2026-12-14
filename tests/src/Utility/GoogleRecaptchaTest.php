@@ -1,11 +1,11 @@
 <?php
 
-namespace ByTIC\GoogleRecaptcha\Tests\Utility;
+namespace ByTIC\OmniCaptcha\Tests\Utility;
 
-use ByTIC\GoogleRecaptcha\RecaptchaManager;
+use ByTIC\OmniCaptcha\RecaptchaManager;
 use ByTIC\NewRelic\NewRelicAgent;
-use ByTIC\GoogleRecaptcha\Tests\AbstractTest;
-use ByTIC\GoogleRecaptcha\Utility\GoogleRecaptcha;
+use ByTIC\OmniCaptcha\Tests\AbstractTest;
+use ByTIC\OmniCaptcha\Utility\GoogleRecaptcha;
 use Dotenv\Dotenv;
 use Mockery;
 

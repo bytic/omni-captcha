@@ -2,7 +2,7 @@
 
 namespace ByTIC\OmniCaptcha;
 
-use ByTIC\GoogleRecaptcha\Utility\GoogleRecaptcha;
+use ByTIC\OmniCaptcha\Utility\GoogleRecaptcha;
 use Nip\Container\ServiceProviders\Providers\AbstractServiceProvider;
 
 class OmniRecaptchaProvider extends AbstractServiceProvider

@@ -1,12 +1,12 @@
 <?php
 
-namespace ByTIC\GoogleRecaptcha\Manager\Traits;
+namespace ByTIC\OmniCaptcha\Manager\Traits;
 
 use ReCaptcha\ReCaptcha;
 
 /**
  * Trait HasClientTrait
- * @package ByTIC\GoogleRecaptcha\Manager\Traits
+ * @package ByTIC\OmniCaptcha\Manager\Traits
  */
 trait HasClientTrait
 {

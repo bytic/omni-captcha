@@ -17,18 +17,17 @@
   ],
   "autoload": {
     "psr-4": {
-      "ByTIC\\GoogleRecaptcha\\": "src",
-      "ByTIC\\OmniCaptcha\\": "src/OmniCaptcha"
+      "ByTIC\\OmniCaptcha\\": "src"
     }
   },
   "autoload-dev": {
     "psr-4": {
-      "ByTIC\\GoogleRecaptcha\\Tests\\": "tests/src",
-      "ByTIC\\GoogleRecaptcha\\Tests\\Fixtures\\": "tests/fixtures"
+      "ByTIC\\OmniCaptcha\\Tests\\": "tests/src",
+      "ByTIC\\OmniCaptcha\\Tests\\Fixtures\\": "tests/fixtures"
     }
   },
   "require": {
-    "php": ">=8.0",
+    "php": ">=8.2",
     "bytic/container": "^1.0|^2.0",
     "symfony/http-foundation": "^6.0|^7.0|^8.0"
   },
@@ -46,5 +45,10 @@
     "google/recaptcha": "Required for Google reCAPTCHA verification.",
     "google/cloud-recaptcha-enterprise": "Required for Google Cloud reCAPTCHA Enterprise verification.",
     "guzzlehttp/guzzle": "Required for Cloudflare Turnstile verification."
+  },
+  "config": {
+    "platform": {
+      "php": "8.2.0"
+    }
   }
 }

@@ -1,6 +1,6 @@
 <?php
 
-namespace ByTIC\GoogleRecaptcha\Tests;
+namespace ByTIC\OmniCaptcha\Tests;
 
 use ByTIC\OmniCaptcha\Adapters\AdapterInterface;
 use ByTIC\OmniCaptcha\Adapters\CloudflareTurnstile\TurnstileAdapter;
@@ -8,10 +8,10 @@ use ByTIC\OmniCaptcha\Adapters\GoogleEnterprise\EnterpriseAdapter;
 use ByTIC\OmniCaptcha\Adapters\GoogleRecaptcha\RecaptchaAdapter;
 use ByTIC\OmniCaptcha\CaptchaManager;
 use ByTIC\OmniCaptcha\Captcha;
-use ByTIC\GoogleRecaptcha\RecaptchaManager;
-use ByTIC\GoogleRecaptcha\GoogleRecaptchaProvider;
+use ByTIC\OmniCaptcha\RecaptchaManager;
+use ByTIC\OmniCaptcha\GoogleRecaptchaProvider;
 use ByTIC\OmniCaptcha\OmniRecaptchaProvider;
-use ByTIC\GoogleRecaptcha\Utility\GoogleRecaptcha;
+use ByTIC\OmniCaptcha\Utility\GoogleRecaptcha;
 use Google\Cloud\RecaptchaEnterprise\V1\Assessment;
 use Google\Cloud\RecaptchaEnterprise\V1\CreateAssessmentRequest;
 use Google\Cloud\RecaptchaEnterprise\V1\RiskAnalysis;
@@ -31,6 +31,65 @@ use Symfony\Component\HttpFoundation\Request;
 
 class OmniCaptchaTest extends TestCase
 {
+    public function testRecaptchaAdapterReusesLegacyClient(): void
+    {
+        $transport = new class implements RequestMethod {
+            public $parameters;
+
+            public function submit(RequestParameters $params)
+            {
+                $this->parameters = $params->toArray();
+                return json_encode(['success' => true, 'hostname' => 'other.example']);
+            }
+        };
+        $manager = new CaptchaManager(['providers' => ['recaptcha' => ['secret_key' => 'secret']]]);
+        $client = new \ReCaptcha\ReCaptcha('secret', $transport);
+        $manager->setClient($client);
+        self::assertTrue($manager->verify('first-token')->isSuccess());
+        $manager->getClient()->setExpectedHostname('expected.example');
+        self::assertSame(['hostname-mismatch'], $manager->verify('second-token')->getErrorCodes());
+        self::assertSame('second-token', $transport->parameters['response']);
+
+        $replacement = new \ReCaptcha\ReCaptcha('replacement-secret', $transport);
+        $replacement->setExpectedHostname('replacement.example');
+        $manager->setClient($replacement);
+        self::assertSame(['hostname-mismatch'], $manager->verify('third-token')->getErrorCodes());
+        self::assertSame('replacement-secret', $transport->parameters['secret']);
+
+        $injected = new CaptchaManager([]);
+        $injected->setClient($replacement);
+        self::assertSame(['hostname-mismatch'], $injected->verify('injected-token')->getErrorCodes());
+
+        $manager->setSecretKey('changed-secret');
+        self::assertSame($replacement, $manager->getClient());
+        self::assertSame(['hostname-mismatch'], $manager->verify('after-secret-change')->getErrorCodes());
+    }
+
+    public function testLegacyClientInitializationPreservesInjectedAdapter(): void
+    {
+        $adapter = new class implements AdapterInterface {
+            public function render(): string
+            {
+                return 'injected widget';
+            }
+
+            public function getResponseField(): string
+            {
+                return 'g-recaptcha-response';
+            }
+
+            public function verify(string $token, ?string $remoteIp = null, ?string $userAgent = null): Response
+            {
+                return new Response(true, [], 'injected.example');
+            }
+        };
+        $manager = new CaptchaManager(['providers' => ['recaptcha' => ['secret_key' => 'secret']]], $adapter);
+        $manager->getClient()->setExpectedHostname('expected.example');
+        self::assertSame('injected.example', $manager->verify('token')->getHostname());
+        $manager->setClient(new \ReCaptcha\ReCaptcha('replacement-secret'));
+        self::assertSame('injected.example', $manager->verify('token')->getHostname());
+    }
+
     public function testProviderSpecificRequestFieldsAndWidget(): void
     {
         $adapter = new class implements AdapterInterface {
@@ -256,6 +315,39 @@ class OmniCaptchaTest extends TestCase
         self::assertStringContainsString('google/recaptcha', $errors[3]);
     }
 
+    public function testEnterpriseDefaultsToScoreForRenderingAndVerification(): void
+    {
+        $manager = new CaptchaManager(['provider' => 'enterprise', 'providers' => ['enterprise' => [
+            'site_key' => 'site', 'project_id' => 'project', 'action' => 'login', 'minimum_score' => 0.5,
+        ]]]);
+        self::assertStringContainsString('enterprise.js?render=site', $manager->render());
+        self::assertStringContainsString('grecaptcha.enterprise.execute("site",{action:"login"})', $manager->render());
+        self::assertStringNotContainsString('class="g-recaptcha"', $manager->render());
+
+        $method = new \ReflectionMethod($manager, 'getAdapter');
+        $method->setAccessible(true);
+        $adapter = $method->invoke($manager);
+        $properties = (new TokenProperties())->setValid(true)->setAction('other');
+        $risk = (new RiskAnalysis())->setScore(0.1);
+        $assessment = (new Assessment())->setTokenProperties($properties)->setRiskAnalysis($risk);
+        $assess = new \ReflectionProperty($adapter, 'assess');
+        $assess->setAccessible(true);
+        $assess->setValue($adapter, function (CreateAssessmentRequest $request) use ($assessment) {
+            self::assertSame('login', $request->getAssessment()->getEvent()->getExpectedAction());
+            return $assessment;
+        });
+        self::assertSame(['action-mismatch', 'score-threshold-not-met'], $manager->verify('token')->getErrorCodes());
+        $properties->setAction('login');
+        $risk->setScore(0.9);
+        self::assertTrue($manager->verify('fresh-token')->isSuccess());
+    }
+
+    public function testEnterpriseDefaultRequiresScoreConfiguration(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        new CaptchaManager(['provider' => 'enterprise']);
+    }
+
     public function testLegacyFacadeUsesConfiguredProvider(): void
     {
         $previous = Container::getInstance();
@@ -321,6 +413,7 @@ class OmniCaptchaTest extends TestCase
             $markup = $manager->render();
             self::assertStringContainsString($provider === 'enterprise' ? 'grecaptcha.enterprise.execute' : 'grecaptcha.execute', $markup);
             self::assertStringContainsString('action:"login"', $markup);
+            self::assertStringContainsString('form.requestSubmit(submitter || undefined);submitting=false;', $markup);
         }
     }
 

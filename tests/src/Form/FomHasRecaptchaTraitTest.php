@@ -1,12 +1,12 @@
 <?php
 
-namespace ByTIC\GoogleRecaptcha\Tests\Form;
+namespace ByTIC\OmniCaptcha\Tests\Form;
 
-use ByTIC\GoogleRecaptcha\Tests\Fixtures\Forms\ContactForm;
-use ByTIC\GoogleRecaptcha\Tests\AbstractTest;
-use ByTIC\GoogleRecaptcha\Forms\FomHasRecaptchaTrait;
-use ByTIC\GoogleRecaptcha\RecaptchaManager;
-use ByTIC\GoogleRecaptcha\Utility\GoogleRecaptcha;
+use ByTIC\OmniCaptcha\Tests\Fixtures\Forms\ContactForm;
+use ByTIC\OmniCaptcha\Tests\AbstractTest;
+use ByTIC\OmniCaptcha\Forms\FomHasRecaptchaTrait;
+use ByTIC\OmniCaptcha\RecaptchaManager;
+use ByTIC\OmniCaptcha\Utility\GoogleRecaptcha;
 use ByTIC\OmniCaptcha\Adapters\AdapterInterface;
 use ByTIC\OmniCaptcha\Captcha;
 use ByTIC\OmniCaptcha\CaptchaManager;
@@ -14,10 +14,13 @@ use ByTIC\OmniCaptcha\Forms\FormHasCaptchaTrait;
 use ByTIC\OmniCaptcha\Response;
 use ReCaptcha\ReCaptcha;
 use Symfony\Component\HttpFoundation\Request;
+use ByTIC\OmniCaptcha\Config\Config;
+use ReCaptcha\RequestMethod;
+use ReCaptcha\RequestParameters;
 
 /**
  * Class FomHasRecaptchaTraitTest
- * @package ByTIC\GoogleRecaptcha\Tests\Form
+ * @package ByTIC\OmniCaptcha\Tests\Form
  */
 class FomHasRecaptchaTraitTest extends AbstractTest
 {
@@ -154,6 +157,63 @@ class FomHasRecaptchaTraitTest extends AbstractTest
             self::assertCount(1, $form->errors);
         } finally {
             $_POST = $previous;
+            GoogleRecaptcha::setManager(null);
+        }
+    }
+
+    public function testLegacyManagerAcceptsNativeGoogleToken(): void
+    {
+        $previousPost = $_POST;
+        $config = new Config();
+        $config->setSecretKey('secret');
+        GoogleRecaptcha::setConfig($config);
+        $manager = GoogleRecaptcha::getManager();
+        self::assertNotInstanceOf(\ByTIC\OmniCaptcha\CaptchaManager::class, $manager);
+        $transport = new class implements RequestMethod {
+            public $tokens = [];
+
+            public function submit(RequestParameters $params)
+            {
+                $this->tokens[] = $params->toArray()['response'];
+                return '{"success":true}';
+            }
+        };
+        $manager->setClient(new \ReCaptcha\ReCaptcha('secret', $transport));
+        $form = new class {
+            use FomHasRecaptchaTrait {
+                processValidationRecaptcha as public validateCaptcha;
+            }
+
+            public $errors = [];
+
+            public function addError($error)
+            {
+                $this->errors[] = $error;
+            }
+        };
+        try {
+            $_POST = ['g-recaptcha-response' => 'native-token', 'recaptchaResponse' => ''];
+            $form->validateCaptcha();
+            self::assertSame(['native-token'], $transport->tokens);
+            self::assertSame([], $form->errors);
+
+            $_POST = ['recaptchaResponse' => 'legacy-token'];
+            $form->validateCaptcha();
+            self::assertSame(['native-token', 'legacy-token'], $transport->tokens);
+
+            foreach ([['bad'], 123, false, null] as $token) {
+                $_POST = ['g-recaptcha-response' => $token, 'recaptchaResponse' => 'fallback-token'];
+                $form->validateCaptcha();
+            }
+            self::assertCount(4, $form->errors);
+            self::assertSame(['native-token', 'legacy-token'], $transport->tokens);
+
+            $_POST = ['recaptchaResponse' => ['bad']];
+            $form->validateCaptcha();
+            self::assertCount(5, $form->errors);
+        } finally {
+            $_POST = $previousPost;
+            GoogleRecaptcha::setConfig(null);
             GoogleRecaptcha::setManager(null);
         }
     }

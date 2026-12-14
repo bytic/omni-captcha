@@ -1,13 +1,13 @@
 <?php
 
-namespace ByTIC\GoogleRecaptcha;
+namespace ByTIC\OmniCaptcha;
 
-use ByTIC\GoogleRecaptcha\Config\Traits\HasParamsTrait;
+use ByTIC\OmniCaptcha\Config\Traits\HasParamsTrait;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Class RecaptchaManager
- * @package ByTIC\GoogleRecaptcha
+ * @package ByTIC\OmniCaptcha
  */
 class RecaptchaManager
 {

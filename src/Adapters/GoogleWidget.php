@@ -27,7 +27,7 @@ class GoogleWidget
             . 'form.addEventListener("submit",function(event){if(submitting){submitting=false;return;}'
             . 'event.preventDefault();if(pending)return;pending=true;const submitter=event.submitter;input.value="";'
             . 'try{' . $api . '.ready(function(){' . $api . '.execute(' . $key . ',{action:' . $action . '})'
-            . '.then(function(token){input.value=token;pending=false;submitting=true;form.requestSubmit(submitter || undefined);})'
+            . '.then(function(token){input.value=token;pending=false;submitting=true;form.requestSubmit(submitter || undefined);submitting=false;})'
             . '.catch(function(error){pending=false;submitting=false;form.dispatchEvent(new CustomEvent("captcha-error",{detail:error}));});});}'
             . 'catch(error){pending=false;form.dispatchEvent(new CustomEvent("captcha-error",{detail:error}));}});})();</script></span>';
     }

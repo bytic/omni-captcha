@@ -1,6 +1,6 @@
 <?php
 
-namespace ByTIC\GoogleRecaptcha;
+namespace ByTIC\OmniCaptcha;
 
 use ByTIC\OmniCaptcha\OmniRecaptchaProvider;
 

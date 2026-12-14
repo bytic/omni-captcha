@@ -1,6 +1,6 @@
 # Omni CAPTCHA
 
-Provider-independent CAPTCHA verification and form rendering for Google reCAPTCHA, Google Cloud reCAPTCHA Enterprise, and Cloudflare Turnstile. Requires PHP 8.0 or newer.
+Provider-independent CAPTCHA verification and form rendering for Google reCAPTCHA, Google Cloud reCAPTCHA Enterprise, and Cloudflare Turnstile. Requires PHP 8.2 or newer.
 
 ```bash
 composer require bytic/omni-captcha
@@ -83,12 +83,13 @@ Invalid tokens, action mismatches, and scores below the configured threshold fai
 
 ## Existing integrations
 
-The `ByTIC\GoogleRecaptcha` namespace, `GoogleRecaptcha::getManager()`, and `verify()->isSuccess()` / `getErrorCodes()` remain available. Existing `recaptcha` configuration and `GOOGLE_RECAPTCHA_*` settings continue to initialize the legacy Google manager when no Omni CAPTCHA provider is configured. Setting `CAPTCHA_PROVIDER` or registering an `omni-captcha` configuration selects the new manager for the existing facade as well. To switch widgets without changing provider-specific application code, replace existing widget markup with `Captcha::render()` and use `verifyRequest()` for form submissions.
+The PHP namespace has changed from `ByTIC\GoogleRecaptcha` to `ByTIC\OmniCaptcha`; update application imports when upgrading. Existing `recaptcha` configuration and `GOOGLE_RECAPTCHA_*` settings continue to initialize the legacy Google manager when no Omni CAPTCHA provider is configured. Setting `CAPTCHA_PROVIDER` or registering an `omni-captcha` configuration selects the new manager for the existing facade as well. To switch widgets without changing provider-specific application code, replace existing widget markup with `Captcha::render()` and use `verifyRequest()` for form submissions.
 
 The legacy manager still returns `ReCaptcha\Response`. The Omni CAPTCHA manager returns its generic response instead, including when accessed through the legacy facade; migrate any code that type-hints the Google response when enabling an Omni CAPTCHA provider.
 
 Existing forms using `FomHasRecaptchaTrait`, `initRecaptcha()`, and `processValidationRecaptcha()` continue to accept the legacy `recaptchaResponse` field as well as the configured provider's native field. New forms can use `FormHasCaptchaTrait` instead.
 
-The old `ByTIC\GoogleRecaptcha\GoogleRecaptchaProvider` remains available as a compatibility alias for `OmniRecaptchaProvider`.
+`ByTIC\OmniCaptcha\GoogleRecaptchaProvider` remains available as a compatibility wrapper for `OmniRecaptchaProvider`.
+For reCAPTCHA, the Omni CAPTCHA manager reuses `getClient()` / `setClient()` and preserves configured hostname checks. As with the legacy manager, changing the secret does not replace an initialized client; use `setClient()` with a replacement client and reapply its verification checks when rotating credentials.
 
 The Composer package is now `bytic/omni-captcha`; update the application's dependency name when upgrading.

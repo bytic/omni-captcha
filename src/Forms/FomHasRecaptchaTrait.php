@@ -1,13 +1,13 @@
 <?php
 
-namespace ByTIC\GoogleRecaptcha\Forms;
+namespace ByTIC\OmniCaptcha\Forms;
 
-use ByTIC\GoogleRecaptcha\Utility\GoogleRecaptcha;
+use ByTIC\OmniCaptcha\Utility\GoogleRecaptcha;
 use ByTIC\OmniCaptcha\Forms\FormHasCaptchaTrait;
 
 /**
  * Trait FomHasRecaptchaTrait
- * @package ByTIC\GoogleRecaptcha\Forms
+ * @package ByTIC\OmniCaptcha\Forms
  */
 trait FomHasRecaptchaTrait
 {

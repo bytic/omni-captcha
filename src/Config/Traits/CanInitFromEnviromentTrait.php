@@ -1,13 +1,13 @@
 <?php
 
-namespace ByTIC\GoogleRecaptcha\Config\Traits;
+namespace ByTIC\OmniCaptcha\Config\Traits;
 
-use ByTIC\GoogleRecaptcha\Config\Config;
-use ByTIC\GoogleRecaptcha\Config\ConfigEnv;
+use ByTIC\OmniCaptcha\Config\Config;
+use ByTIC\OmniCaptcha\Config\ConfigEnv;
 
 /**
  * Trait CanInitFromEnviromentTrait
- * @package ByTIC\GoogleRecaptcha\Config\Traits
+ * @package ByTIC\OmniCaptcha\Config\Traits
  */
 trait CanInitFromEnviromentTrait
 {

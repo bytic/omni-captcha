@@ -1,13 +1,13 @@
 <?php
 
-namespace ByTIC\GoogleRecaptcha\Tests;
+namespace ByTIC\OmniCaptcha\Tests;
 
-use ByTIC\GoogleRecaptcha\Utility\GoogleRecaptcha;
+use ByTIC\OmniCaptcha\Utility\GoogleRecaptcha;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Class AbstractTest
- * @package ByTIC\GoogleRecaptcha\Tests
+ * @package ByTIC\OmniCaptcha\Tests
  */
 abstract class AbstractTest extends TestCase
 {

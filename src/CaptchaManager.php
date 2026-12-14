@@ -2,13 +2,14 @@
 
 namespace ByTIC\OmniCaptcha;
 
-use ByTIC\GoogleRecaptcha\RecaptchaManager;
+use ByTIC\OmniCaptcha\RecaptchaManager;
 use ByTIC\OmniCaptcha\Adapters\AdapterInterface;
 use ByTIC\OmniCaptcha\Adapters\CloudflareTurnstile\TurnstileAdapter;
 use ByTIC\OmniCaptcha\Adapters\GoogleEnterprise\EnterpriseAdapter;
 use ByTIC\OmniCaptcha\Adapters\GoogleRecaptcha\RecaptchaAdapter;
 use InvalidArgumentException;
 use Nip\Container\Container;
+use ReCaptcha\ReCaptcha;
 use Symfony\Component\HttpFoundation\Request;
 
 class CaptchaManager extends RecaptchaManager
@@ -16,6 +17,7 @@ class CaptchaManager extends RecaptchaManager
     private $provider;
     private $options;
     private $adapter;
+    private $customAdapter = false;
 
     public function __construct(array $config, ?AdapterInterface $adapter = null)
     {
@@ -28,8 +30,10 @@ class CaptchaManager extends RecaptchaManager
         $this->setSiteKey($this->options['site_key'] ?? null);
         $this->setSecretKey($this->options['secret_key'] ?? null);
         $this->adapter = $adapter;
+        $this->customAdapter = $adapter !== null;
         if ($this->provider !== 'turnstile') {
-            $mode = $this->options['mode'] ?? 'checkbox';
+            $mode = $this->options['mode'] ?? ($this->provider === 'enterprise' ? 'score' : 'checkbox');
+            $this->options['mode'] = $mode;
             if (!in_array($mode, ['checkbox', 'score'], true)) {
                 throw new InvalidArgumentException('CAPTCHA mode must be checkbox or score.');
             }
@@ -48,7 +52,7 @@ class CaptchaManager extends RecaptchaManager
 
     public static function fromEnvironment(): self
     {
-        $defaults = require dirname(__DIR__, 2) . '/config/omni-captcha.php';
+        $defaults = require dirname(__DIR__) . '/config/omni-captcha.php';
         if (self::hasFrameworkConfig()) {
             $config = config();
             if ($config->has('omni-captcha')) {
@@ -92,6 +96,7 @@ class CaptchaManager extends RecaptchaManager
         parent::setSiteKey($siteKey);
         $this->options['site_key'] = $siteKey;
         $this->adapter = null;
+        $this->customAdapter = false;
     }
 
     public function setSecretKey(?string $secretKey)
@@ -99,6 +104,15 @@ class CaptchaManager extends RecaptchaManager
         parent::setSecretKey($secretKey);
         $this->options['secret_key'] = $secretKey;
         $this->adapter = null;
+        $this->customAdapter = false;
+    }
+
+    public function setClient(?ReCaptcha $client): void
+    {
+        parent::setClient($client);
+        if (!$this->customAdapter) {
+            $this->adapter = null;
+        }
     }
 
     public function verifyRequest(array|Request $request, ?string $remoteIp = null, ?string $userAgent = null): Response
@@ -131,6 +145,8 @@ class CaptchaManager extends RecaptchaManager
         if ($this->provider === 'turnstile') {
             return $this->adapter = new TurnstileAdapter($this->getSecretKey(), null, $this->getSiteKey());
         }
-        return $this->adapter = new RecaptchaAdapter($this->getSecretKey(), $action, $score, null, $this->getSiteKey());
+        return $this->adapter = new RecaptchaAdapter($this->getSecretKey(), $action, $score, null, $this->getSiteKey(), $this->client, function () {
+            return $this->getClient();
+        });
     }
 }

@@ -1,10 +1,10 @@
 <?php
 
-namespace ByTIC\GoogleRecaptcha\Config;
+namespace ByTIC\OmniCaptcha\Config;
 
 /**
  * Interface ConfigEnv
- * @package ByTIC\GoogleRecaptcha\Config
+ * @package ByTIC\OmniCaptcha\Config
  */
 interface ConfigEnv
 {

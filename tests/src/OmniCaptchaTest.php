@@ -20,6 +20,7 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response as HttpResponse;
+use GuzzleHttp\Psr7\ServerRequest;
 use Nip\Config\Config;
 use Nip\Container\Container;
 use PHPUnit\Framework\TestCase;
@@ -153,7 +154,7 @@ class OmniCaptchaTest extends TestCase
         }
     }
 
-    public function testSymfonyRequestUsesSelectedProviderAndRequestContext(): void
+    public function testRequestUsesSelectedProviderAndRequestContext(): void
     {
         $adapter = new class implements AdapterInterface {
             public $calls = [];
@@ -189,6 +190,14 @@ class OmniCaptchaTest extends TestCase
             self::assertInstanceOf(Response::class, $result);
             self::assertTrue($result->isSuccess());
             self::assertSame(['form-token', '192.0.2.1', 'example-agent'], end($adapter->calls));
+
+            $psr = new ServerRequest('POST', '/', ['User-Agent' => 'psr-agent'], null, '1.1', ['REMOTE_ADDR' => '192.0.2.2']);
+            self::assertTrue($manager->verifyRequest($psr->withParsedBody([$field => 'psr-token']))->isSuccess());
+            self::assertSame(['psr-token', '192.0.2.2', 'psr-agent'], end($adapter->calls));
+
+            $psrJson = new ServerRequest('POST', '/', ['Content-Type' => 'application/json'], json_encode([$field => 'json-token']));
+            self::assertTrue($manager->verifyRequest($psrJson, '192.0.2.3', 'override')->isSuccess());
+            self::assertSame(['json-token', '192.0.2.3', 'override'], end($adapter->calls));
 
             $json = Request::create('/', 'POST', [], [], [], ['CONTENT_TYPE' => 'application/json; charset=UTF-8'], json_encode([$field => 'json-token']));
             self::assertTrue($manager->verifyRequest($json)->isSuccess());

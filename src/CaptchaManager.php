@@ -13,6 +13,7 @@ use ByTIC\OmniCaptcha\Utility\PackageConfig;
 use InvalidArgumentException;
 use Nip\Container\Container;
 use ReCaptcha\ReCaptcha;
+use Psr\Http\Message\ServerRequestInterface;
 use Symfony\Component\HttpFoundation\Request;
 
 class CaptchaManager
@@ -140,13 +141,13 @@ class CaptchaManager
         }
     }
 
-    public function verifyRequest(array|Request $request, ?string $remoteIp = null, ?string $userAgent = null): Response
+    public function verifyRequest(array|Request|ServerRequestInterface $request, ?string $remoteIp = null, ?string $userAgent = null): Response
     {
         [$data, $remoteIp, $userAgent] = $this->extractRequestData($request, $remoteIp, $userAgent);
         return $this->verify($data[$this->getResponseField()] ?? null, $remoteIp, $userAgent);
     }
 
-    protected function extractRequestData(array|Request $request, ?string $remoteIp, ?string $userAgent): array
+    protected function extractRequestData(array|Request|ServerRequestInterface $request, ?string $remoteIp, ?string $userAgent): array
     {
         if ($request instanceof Request) {
             $remoteIp = $remoteIp ?? $request->getClientIp();
@@ -155,6 +156,17 @@ class CaptchaManager
             $contentType = explode(';', $request->headers->get('Content-Type', ''))[0];
             if ($request->getFormat(trim($contentType)) === 'json' && $request->getContent() !== '') {
                 $data = $request->toArray();
+            }
+        } elseif ($request instanceof ServerRequestInterface) {
+            $remoteIp ??= $request->getServerParams()['REMOTE_ADDR'] ?? null;
+            $userAgent ??= $request->getHeaderLine('User-Agent') ?: null;
+            $body = $request->getParsedBody();
+            $data = (array) $body;
+            if ($body === null && strtolower(trim(explode(';', $request->getHeaderLine('Content-Type'))[0])) === 'application/json') {
+                $content = (string) $request->getBody();
+                if ($content !== '') {
+                    $data = (array) json_decode($content, true, 512, JSON_THROW_ON_ERROR);
+                }
             }
         } else {
             $data = $request;

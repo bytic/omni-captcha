@@ -3,6 +3,7 @@
 namespace ByTIC\OmniCaptcha\Forms;
 
 use ByTIC\OmniCaptcha\Utility\Captcha;
+use Psr\Http\Message\ServerRequestInterface;
 use Symfony\Component\HttpFoundation\Request;
 
 trait FormHasCaptchaTrait
@@ -12,7 +13,7 @@ trait FormHasCaptchaTrait
         return $this->getCaptchaManager()->render();
     }
 
-    protected function processValidationCaptcha(array|Request|null $request = null): void
+    protected function processValidationCaptcha(array|Request|ServerRequestInterface|null $request = null): void
     {
         $response = $this->getCaptchaManager()->verifyRequest($request ?? $_POST);
         if (!$response->isSuccess()) {

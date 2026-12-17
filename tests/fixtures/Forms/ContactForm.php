@@ -1,12 +1,12 @@
 <?php
 
-namespace ByTIC\GoogleRecaptcha\Tests\Fixtures\Forms;
+namespace ByTIC\OmniCaptcha\Tests\Fixtures\Forms;
 
-use ByTIC\GoogleRecaptcha\Forms\FomHasRecaptchaTrait;
+use ByTIC\OmniCaptcha\Forms\FomHasRecaptchaTrait;
 
 /**
  * Class ContactForm
- * @package ByTIC\GoogleRecaptcha\Fixtures\Forms
+ * @package ByTIC\OmniCaptcha\Fixtures\Forms
  */
 class ContactForm extends \Nip\Form\AbstractForm
 {

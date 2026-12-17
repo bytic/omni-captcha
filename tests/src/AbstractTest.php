@@ -1,20 +1,19 @@
 <?php
 
-namespace ByTIC\GoogleRecaptcha\Tests;
+namespace ByTIC\OmniCaptcha\Tests;
 
-use ByTIC\GoogleRecaptcha\Utility\GoogleRecaptcha;
+use ByTIC\OmniCaptcha\Captcha;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Class AbstractTest
- * @package ByTIC\GoogleRecaptcha\Tests
+ * @package ByTIC\OmniCaptcha\Tests
  */
 abstract class AbstractTest extends TestCase
 {
     protected function setUp(): void
     {
         parent::setUp();
-        GoogleRecaptcha::setConfig(null);
-        GoogleRecaptcha::setManager(null);
+        Captcha::setManager(null);
     }
 }

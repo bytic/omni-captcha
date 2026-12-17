@@ -1,10 +1,10 @@
 <?php
 
-namespace ByTIC\GoogleRecaptcha\Config\Traits;
+namespace ByTIC\OmniCaptcha\Config\Traits;
 
 /**
  * Trait AutoInitTrait
- * @package ByTIC\GoogleRecaptcha\Config\Traits
+ * @package ByTIC\OmniCaptcha\Config\Traits
  */
 trait AutoInitTrait
 {

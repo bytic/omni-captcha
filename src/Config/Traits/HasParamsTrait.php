@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace ByTIC\GoogleRecaptcha\Config\Traits;
+namespace ByTIC\OmniCaptcha\Config\Traits;
 
 /**
  * Trait HasParamsTrait
- * @package ByTIC\GoogleRecaptcha\Config\Traits
+ * @package ByTIC\OmniCaptcha\Config\Traits
  */
 trait HasParamsTrait
 {

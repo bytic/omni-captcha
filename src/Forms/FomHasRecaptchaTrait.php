@@ -2,7 +2,6 @@
 
 namespace ByTIC\OmniCaptcha\Forms;
 
-use ByTIC\OmniCaptcha\Utility\OmniCaptcha;
 use ByTIC\OmniCaptcha\Forms\FormHasCaptchaTrait;
 
 /**
@@ -27,10 +26,5 @@ trait FomHasRecaptchaTrait
             $request[$field] = $request['recaptchaResponse'];
         }
         $this->processValidationCaptcha($request);
-    }
-
-    protected function getCaptchaManager()
-    {
-        return OmniCaptcha::getManager();
     }
 }

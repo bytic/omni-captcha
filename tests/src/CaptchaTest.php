@@ -1,16 +1,14 @@
 <?php
 
-namespace ByTIC\OmniCaptcha\Tests\Utility;
+namespace ByTIC\OmniCaptcha\Tests;
 
 use ByTIC\OmniCaptcha\CaptchaManager;
-use ByTIC\OmniCaptcha\Tests\AbstractTest;
-use ByTIC\OmniCaptcha\Utility\OmniCaptcha;
+use ByTIC\OmniCaptcha\Captcha;
 
 /**
- * Class OmniCaptchaTest
- * @package ByTIC\NewRelic\Tests\Utility
+ * Class CaptchaTest
  */
-class OmniCaptchaTest extends AbstractTest
+class CaptchaTest extends AbstractTest
 {
 
     public function test_initFromEnviroment()
@@ -18,7 +16,7 @@ class OmniCaptchaTest extends AbstractTest
         $dotenv = \Dotenv\Dotenv::createImmutable(TEST_FIXTURE_PATH, '.env.generic');
         $dotenv->load();
 
-        $manager = OmniCaptcha::getManager();
+        $manager = Captcha::getManager();
 
         static::assertInstanceOf(CaptchaManager::class, $manager);
         self::assertTrue( $manager->isEnabled());

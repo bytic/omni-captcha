@@ -5,7 +5,6 @@ namespace ByTIC\OmniCaptcha\Tests\Form;
 use ByTIC\OmniCaptcha\Tests\Fixtures\Forms\ContactForm;
 use ByTIC\OmniCaptcha\Tests\AbstractTest;
 use ByTIC\OmniCaptcha\Forms\FomHasRecaptchaTrait;
-use ByTIC\OmniCaptcha\Utility\OmniCaptcha;
 use ByTIC\OmniCaptcha\Adapters\AdapterInterface;
 use ByTIC\OmniCaptcha\Captcha;
 use ByTIC\OmniCaptcha\CaptchaManager;
@@ -13,7 +12,6 @@ use ByTIC\OmniCaptcha\Forms\FormHasCaptchaTrait;
 use ByTIC\OmniCaptcha\Response;
 use ReCaptcha\ReCaptcha;
 use Symfony\Component\HttpFoundation\Request;
-use ByTIC\OmniCaptcha\Config\Config;
 use ReCaptcha\RequestMethod;
 use ReCaptcha\RequestParameters;
 
@@ -135,7 +133,7 @@ class FomHasRecaptchaTraitTest extends AbstractTest
         };
 
         try {
-            OmniCaptcha::setManager(new CaptchaManager(['provider' => 'turnstile'], $adapter));
+            Captcha::setManager(new CaptchaManager(['provider' => 'turnstile'], $adapter));
             $_POST = ['recaptchaResponse' => 'legacy'];
             $form->validateCaptcha();
             $_POST = ['recaptchaResponse' => 'old', 'cf-turnstile-response' => 'native'];
@@ -152,24 +150,23 @@ class FomHasRecaptchaTraitTest extends AbstractTest
                 'recaptcha' => ['secret_key' => 'secret'],
             ]]);
             $manager->setClient($client);
-            OmniCaptcha::setManager($manager);
+            Captcha::setManager($manager);
             $_POST = ['recaptchaResponse' => 'old-token'];
             $form->validateCaptcha();
             self::assertCount(1, $form->errors);
         } finally {
             $_POST = $previous;
-            OmniCaptcha::setManager(null);
+            Captcha::setManager(null);
         }
     }
 
-    public function testUnifiedManagerAcceptsLegacyGoogleConfiguration(): void
+    public function testLegacyFormUsesTheUnifiedCaptchaManager(): void
     {
         $previousPost = $_POST;
-        $config = new Config();
-        $config->setSecretKey('secret');
-        OmniCaptcha::setConfig($config);
-        $manager = OmniCaptcha::getManager();
-        self::assertInstanceOf(CaptchaManager::class, $manager);
+        $manager = new CaptchaManager(['provider' => 'recaptcha', 'providers' => [
+            'recaptcha' => ['secret_key' => 'secret'],
+        ]]);
+        Captcha::setManager($manager);
         $transport = new class implements RequestMethod {
             public $tokens = [];
 
@@ -214,8 +211,7 @@ class FomHasRecaptchaTraitTest extends AbstractTest
             self::assertCount(5, $form->errors);
         } finally {
             $_POST = $previousPost;
-            OmniCaptcha::setConfig(null);
-            OmniCaptcha::setManager(null);
+            Captcha::setManager(null);
         }
     }
 }

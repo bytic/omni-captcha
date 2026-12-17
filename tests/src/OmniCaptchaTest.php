@@ -9,7 +9,6 @@ use ByTIC\OmniCaptcha\Adapters\GoogleRecaptcha\RecaptchaAdapter;
 use ByTIC\OmniCaptcha\CaptchaManager;
 use ByTIC\OmniCaptcha\Captcha;
 use ByTIC\OmniCaptcha\OmniRecaptchaProvider;
-use ByTIC\OmniCaptcha\Utility\OmniCaptcha;
 use Google\Cloud\RecaptchaEnterprise\V1\Assessment;
 use Google\Cloud\RecaptchaEnterprise\V1\CreateAssessmentRequest;
 use Google\Cloud\RecaptchaEnterprise\V1\RiskAnalysis;
@@ -346,7 +345,7 @@ class OmniCaptchaTest extends TestCase
         new CaptchaManager(['provider' => 'enterprise']);
     }
 
-    public function testLegacyFacadeUsesConfiguredProvider(): void
+    public function testCaptchaFacadeUsesConfiguredProvider(): void
     {
         $previous = Container::getInstance();
         $container = new Container();
@@ -357,10 +356,8 @@ class OmniCaptchaTest extends TestCase
             'providers' => ['turnstile' => ['site_key' => 'site', 'secret_key' => 'secret']],
         ]]));
         Captcha::setManager(null);
-        OmniCaptcha::setConfig(null);
-        OmniCaptcha::setManager(null);
         try {
-            $manager = OmniCaptcha::getManager();
+            $manager = Captcha::getManager();
             self::assertInstanceOf(CaptchaManager::class, $manager);
             self::assertSame(Captcha::getManager(), $manager);
             $manager->setSiteKey('changed');
@@ -368,7 +365,6 @@ class OmniCaptchaTest extends TestCase
             self::assertFalse($manager->verify('')->isSuccess());
         } finally {
             Captcha::setManager(null);
-            OmniCaptcha::setManager(null);
             Container::setInstance($previous);
             \Nip\Container\Utility\Container::container(true);
         }
@@ -385,8 +381,6 @@ class OmniCaptchaTest extends TestCase
             'providers' => ['turnstile' => ['site_key' => 'site', 'secret_key' => 'secret']],
         ]]));
         Captcha::setManager(null);
-        OmniCaptcha::setConfig(null);
-        OmniCaptcha::setManager(null);
         try {
             $provider = new OmniRecaptchaProvider();
             $provider->setContainer($container);
@@ -395,7 +389,61 @@ class OmniCaptchaTest extends TestCase
             self::assertSame($container->get('captcha'), $container->get('recaptcha'));
         } finally {
             Captcha::setManager(null);
-            OmniCaptcha::setManager(null);
+            Container::setInstance($previous);
+            \Nip\Container\Utility\Container::container(true);
+        }
+    }
+
+    public function testLegacyRecaptchaConfigUsesUnifiedManager(): void
+    {
+        $previous = Container::getInstance();
+        $container = new Container();
+        Container::setInstance($container);
+        \Nip\Container\Utility\Container::container(true);
+        $container->set('config', new Config(['recaptcha' => [
+            'enabled' => true,
+            'site_key' => 'legacy-site',
+            'secret_key' => 'legacy-secret',
+        ]]));
+        Captcha::setManager(null);
+
+        try {
+            $manager = Captcha::getManager();
+            self::assertInstanceOf(CaptchaManager::class, $manager);
+            self::assertSame('legacy-site', $manager->getSiteKey());
+            self::assertSame('legacy-secret', $manager->getSecretKey());
+            self::assertTrue($manager->isEnabled());
+        } finally {
+            Captcha::setManager(null);
+            Container::setInstance($previous);
+            \Nip\Container\Utility\Container::container(true);
+        }
+    }
+
+    public function testExplicitProviderTakesPrecedenceOverLegacyConfig(): void
+    {
+        $previous = Container::getInstance();
+        $previousProvider = $_ENV['CAPTCHA_PROVIDER'] ?? null;
+        $container = new Container();
+        Container::setInstance($container);
+        \Nip\Container\Utility\Container::container(true);
+        $container->set('config', new Config(['recaptcha' => [
+            'enabled' => true,
+            'site_key' => 'legacy-site',
+            'secret_key' => 'legacy-secret',
+        ]]));
+        $_ENV['CAPTCHA_PROVIDER'] = 'turnstile';
+        Captcha::setManager(null);
+
+        try {
+            self::assertSame('cf-turnstile-response', Captcha::getManager()->getResponseField());
+        } finally {
+            if ($previousProvider === null) {
+                unset($_ENV['CAPTCHA_PROVIDER']);
+            } else {
+                $_ENV['CAPTCHA_PROVIDER'] = $previousProvider;
+            }
+            Captcha::setManager(null);
             Container::setInstance($previous);
             \Nip\Container\Utility\Container::container(true);
         }

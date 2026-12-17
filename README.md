@@ -37,7 +37,7 @@ For Google providers, `GOOGLE_RECAPTCHA_MODE` is `checkbox` or `score` (defaults
 
 For Enterprise, grant the application identity permission to create assessments, enable the reCAPTCHA Enterprise API, and configure [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials). Do not expose credentials or secret keys to the browser.
 
-Applications using the Nip container can register `ByTIC\OmniCaptcha\OmniRecaptchaProvider` and resolve the manager as `captcha`. The application configuration repository may override the `omni-captcha` configuration array. Explicit construction is also available:
+`ByTIC\OmniCaptcha\Captcha` is the single static facade and manager registry. Applications using the Nip container can register `ByTIC\OmniCaptcha\OmniRecaptchaProvider` and resolve the same manager as `captcha` or the legacy `recaptcha` service. The application configuration repository may override the `omni-captcha` configuration array. Explicit construction is also available:
 
 ```php
 use ByTIC\OmniCaptcha\CaptchaManager;
@@ -86,6 +86,8 @@ Invalid tokens, action mismatches, and scores below the configured threshold fai
 The PHP namespace has changed from `ByTIC\GoogleRecaptcha` to `ByTIC\OmniCaptcha`; update application imports when upgrading. Existing `recaptcha` configuration and `GOOGLE_RECAPTCHA_*` settings continue to initialize the unified manager with the Google reCAPTCHA adapter when no Omni CAPTCHA provider is configured. Setting `CAPTCHA_PROVIDER` or registering an `omni-captcha` configuration selects the configured adapter through the same manager. To switch widgets without changing provider-specific application code, replace existing widget markup with `Captcha::render()` and use `verifyRequest()` for form submissions.
 
 `RecaptchaManager` has been consolidated into the single `CaptchaManager`; update imports and type hints accordingly. Both legacy reCAPTCHA configuration and provider-specific configuration initialize this same manager, which always returns the generic `ByTIC\OmniCaptcha\Response`. Migrate any code that type-hints `ReCaptcha\Response`.
+
+Replace uses of `ByTIC\OmniCaptcha\Utility\OmniCaptcha` with the `Captcha` facade.
 
 Existing forms using `FomHasRecaptchaTrait`, `initRecaptcha()`, and `processValidationRecaptcha()` continue to accept the legacy `recaptchaResponse` field as well as the configured provider's native field. New forms can use `FormHasCaptchaTrait` instead.
 

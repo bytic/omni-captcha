@@ -2,7 +2,7 @@
 
 namespace ByTIC\OmniCaptcha\Tests;
 
-use ByTIC\OmniCaptcha\Utility\OmniCaptcha;
+use ByTIC\OmniCaptcha\Captcha;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -14,7 +14,6 @@ abstract class AbstractTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        OmniCaptcha::setConfig(null);
-        OmniCaptcha::setManager(null);
+        Captcha::setManager(null);
     }
 }

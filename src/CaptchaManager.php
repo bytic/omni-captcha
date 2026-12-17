@@ -6,6 +6,7 @@ use ByTIC\OmniCaptcha\Adapters\AdapterInterface;
 use ByTIC\OmniCaptcha\Adapters\CloudflareTurnstile\TurnstileAdapter;
 use ByTIC\OmniCaptcha\Adapters\GoogleEnterprise\EnterpriseAdapter;
 use ByTIC\OmniCaptcha\Adapters\GoogleRecaptcha\RecaptchaAdapter;
+use ByTIC\OmniCaptcha\Config\Config;
 use ByTIC\OmniCaptcha\Config\Traits\HasParamsTrait;
 use ByTIC\OmniCaptcha\Manager\Traits\HasClientTrait;
 use InvalidArgumentException;
@@ -69,6 +70,19 @@ class CaptchaManager
                 }
                 return new self(array_replace_recursive($defaults, $overrides));
             }
+            if (!isset($_ENV['CAPTCHA_PROVIDER']) && getenv('CAPTCHA_PROVIDER') === false && Config::canInitFromConfig()) {
+                $legacyConfig = Config::autoInit();
+                return new self([
+                    'provider' => 'recaptcha',
+                    'enabled' => $legacyConfig->isEnabled(),
+                    'providers' => [
+                        'recaptcha' => [
+                            'site_key' => $legacyConfig->getSiteKey(),
+                            'secret_key' => $legacyConfig->getSecretKey(),
+                        ],
+                    ],
+                ]);
+            }
         }
         return new self($defaults);
     }
@@ -78,7 +92,8 @@ class CaptchaManager
         if (isset($_ENV['CAPTCHA_PROVIDER']) || getenv('CAPTCHA_PROVIDER') !== false) {
             return true;
         }
-        return self::hasFrameworkConfig() && config()->has('omni-captcha');
+        return (self::hasFrameworkConfig() && config()->has('omni-captcha'))
+            || Config::canInitFromConfig();
     }
 
     private static function hasFrameworkConfig(): bool

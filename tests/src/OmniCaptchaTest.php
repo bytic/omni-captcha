@@ -8,7 +8,6 @@ use ByTIC\OmniCaptcha\Adapters\GoogleEnterprise\EnterpriseAdapter;
 use ByTIC\OmniCaptcha\Adapters\GoogleRecaptcha\RecaptchaAdapter;
 use ByTIC\OmniCaptcha\CaptchaManager;
 use ByTIC\OmniCaptcha\Captcha;
-use ByTIC\OmniCaptcha\GoogleRecaptchaProvider;
 use ByTIC\OmniCaptcha\OmniRecaptchaProvider;
 use ByTIC\OmniCaptcha\Utility\OmniCaptcha;
 use Google\Cloud\RecaptchaEnterprise\V1\Assessment;
@@ -394,7 +393,6 @@ class OmniCaptchaTest extends TestCase
             $provider->register();
             self::assertInstanceOf(CaptchaManager::class, $container->get('captcha'));
             self::assertSame($container->get('captcha'), $container->get('recaptcha'));
-            self::assertInstanceOf(OmniRecaptchaProvider::class, new GoogleRecaptchaProvider());
         } finally {
             Captcha::setManager(null);
             OmniCaptcha::setManager(null);

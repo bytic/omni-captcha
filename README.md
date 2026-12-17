@@ -89,7 +89,6 @@ The PHP namespace has changed from `ByTIC\GoogleRecaptcha` to `ByTIC\OmniCaptcha
 
 Existing forms using `FomHasRecaptchaTrait`, `initRecaptcha()`, and `processValidationRecaptcha()` continue to accept the legacy `recaptchaResponse` field as well as the configured provider's native field. New forms can use `FormHasCaptchaTrait` instead.
 
-`ByTIC\OmniCaptcha\GoogleRecaptchaProvider` remains available as a compatibility wrapper for `OmniRecaptchaProvider`.
 For reCAPTCHA, the manager reuses `getClient()` / `setClient()` and preserves configured hostname checks. Changing the secret does not replace an initialized client; use `setClient()` with a replacement client and reapply its verification checks when rotating credentials.
 
 The Composer package is now `bytic/omni-captcha`; update the application's dependency name when upgrading.

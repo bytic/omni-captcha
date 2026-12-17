@@ -2,7 +2,7 @@
 
 namespace ByTIC\OmniCaptcha\Forms;
 
-use ByTIC\OmniCaptcha\Utility\GoogleRecaptcha;
+use ByTIC\OmniCaptcha\Utility\OmniCaptcha;
 use ByTIC\OmniCaptcha\Forms\FormHasCaptchaTrait;
 
 /**
@@ -31,6 +31,6 @@ trait FomHasRecaptchaTrait
 
     protected function getCaptchaManager()
     {
-        return GoogleRecaptcha::getManager();
+        return OmniCaptcha::getManager();
     }
 }

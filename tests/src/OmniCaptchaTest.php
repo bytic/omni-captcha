@@ -8,10 +8,9 @@ use ByTIC\OmniCaptcha\Adapters\GoogleEnterprise\EnterpriseAdapter;
 use ByTIC\OmniCaptcha\Adapters\GoogleRecaptcha\RecaptchaAdapter;
 use ByTIC\OmniCaptcha\CaptchaManager;
 use ByTIC\OmniCaptcha\Captcha;
-use ByTIC\OmniCaptcha\RecaptchaManager;
 use ByTIC\OmniCaptcha\GoogleRecaptchaProvider;
 use ByTIC\OmniCaptcha\OmniRecaptchaProvider;
-use ByTIC\OmniCaptcha\Utility\GoogleRecaptcha;
+use ByTIC\OmniCaptcha\Utility\OmniCaptcha;
 use Google\Cloud\RecaptchaEnterprise\V1\Assessment;
 use Google\Cloud\RecaptchaEnterprise\V1\CreateAssessmentRequest;
 use Google\Cloud\RecaptchaEnterprise\V1\RiskAnalysis;
@@ -269,7 +268,7 @@ class OmniCaptchaTest extends TestCase
         class_exists(RecaptchaAdapter::class);
         class_exists(TurnstileAdapter::class);
         class_exists(EnterpriseAdapter::class);
-        class_exists(RecaptchaManager::class);
+        class_exists(CaptchaManager::class);
         class_exists(\ByTIC\OmniCaptcha\Adapters\GoogleWidget::class);
         self::assertFalse(class_exists(\ReCaptcha\ReCaptcha::class, false));
         self::assertFalse(class_exists(\Google\Cloud\RecaptchaEnterprise\V1\Client\RecaptchaEnterpriseServiceClient::class, false));
@@ -296,7 +295,7 @@ class OmniCaptchaTest extends TestCase
                 }
             }
             try {
-                (new RecaptchaManager())->getClient();
+                (new CaptchaManager())->getClient();
                 $errors[] = '';
             } catch (\RuntimeException $exception) {
                 $errors[] = $exception->getMessage();
@@ -359,18 +358,18 @@ class OmniCaptchaTest extends TestCase
             'providers' => ['turnstile' => ['site_key' => 'site', 'secret_key' => 'secret']],
         ]]));
         Captcha::setManager(null);
-        GoogleRecaptcha::setConfig(null);
-        GoogleRecaptcha::setManager(null);
+        OmniCaptcha::setConfig(null);
+        OmniCaptcha::setManager(null);
         try {
-            $manager = GoogleRecaptcha::getManager();
-            self::assertInstanceOf(RecaptchaManager::class, $manager);
+            $manager = OmniCaptcha::getManager();
             self::assertInstanceOf(CaptchaManager::class, $manager);
+            self::assertSame(Captcha::getManager(), $manager);
             $manager->setSiteKey('changed');
             self::assertStringContainsString('changed', $manager->render());
             self::assertFalse($manager->verify('')->isSuccess());
         } finally {
             Captcha::setManager(null);
-            GoogleRecaptcha::setManager(null);
+            OmniCaptcha::setManager(null);
             Container::setInstance($previous);
             \Nip\Container\Utility\Container::container(true);
         }
@@ -387,8 +386,8 @@ class OmniCaptchaTest extends TestCase
             'providers' => ['turnstile' => ['site_key' => 'site', 'secret_key' => 'secret']],
         ]]));
         Captcha::setManager(null);
-        GoogleRecaptcha::setConfig(null);
-        GoogleRecaptcha::setManager(null);
+        OmniCaptcha::setConfig(null);
+        OmniCaptcha::setManager(null);
         try {
             $provider = new OmniRecaptchaProvider();
             $provider->setContainer($container);
@@ -398,7 +397,7 @@ class OmniCaptchaTest extends TestCase
             self::assertInstanceOf(OmniRecaptchaProvider::class, new GoogleRecaptchaProvider());
         } finally {
             Captcha::setManager(null);
-            GoogleRecaptcha::setManager(null);
+            OmniCaptcha::setManager(null);
             Container::setInstance($previous);
             \Nip\Container\Utility\Container::container(true);
         }

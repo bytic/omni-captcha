@@ -2,18 +2,15 @@
 
 namespace ByTIC\OmniCaptcha\Tests\Utility;
 
-use ByTIC\OmniCaptcha\RecaptchaManager;
-use ByTIC\NewRelic\NewRelicAgent;
+use ByTIC\OmniCaptcha\CaptchaManager;
 use ByTIC\OmniCaptcha\Tests\AbstractTest;
-use ByTIC\OmniCaptcha\Utility\GoogleRecaptcha;
-use Dotenv\Dotenv;
-use Mockery;
+use ByTIC\OmniCaptcha\Utility\OmniCaptcha;
 
 /**
- * Class GoogleRecaptchaTest
+ * Class OmniCaptchaTest
  * @package ByTIC\NewRelic\Tests\Utility
  */
-class GoogleRecaptchaTest extends AbstractTest
+class OmniCaptchaTest extends AbstractTest
 {
 
     public function test_initFromEnviroment()
@@ -21,9 +18,9 @@ class GoogleRecaptchaTest extends AbstractTest
         $dotenv = \Dotenv\Dotenv::createImmutable(TEST_FIXTURE_PATH, '.env.generic');
         $dotenv->load();
 
-        $manager = GoogleRecaptcha::getManager();
+        $manager = OmniCaptcha::getManager();
 
-        static::assertInstanceOf(RecaptchaManager::class, $manager);
+        static::assertInstanceOf(CaptchaManager::class, $manager);
         self::assertTrue( $manager->isEnabled());
         self::assertSame('my-key', $manager->getSiteKey());
         self::assertSame('my-secret', $manager->getSecretKey());

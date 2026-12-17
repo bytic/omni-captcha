@@ -2,7 +2,7 @@
 
 namespace ByTIC\OmniCaptcha;
 
-use ByTIC\OmniCaptcha\Utility\GoogleRecaptcha;
+use ByTIC\OmniCaptcha\Utility\OmniCaptcha;
 use Nip\Container\ServiceProviders\Providers\AbstractServiceProvider;
 
 class OmniRecaptchaProvider extends AbstractServiceProvider
@@ -23,7 +23,7 @@ class OmniRecaptchaProvider extends AbstractServiceProvider
     protected function registerAgent()
     {
         $this->getContainer()->share('recaptcha', function () {
-            return GoogleRecaptcha::getManager();
+            return OmniCaptcha::getManager();
         });
     }
 }

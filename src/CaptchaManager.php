@@ -2,24 +2,28 @@
 
 namespace ByTIC\OmniCaptcha;
 
-use ByTIC\OmniCaptcha\RecaptchaManager;
 use ByTIC\OmniCaptcha\Adapters\AdapterInterface;
 use ByTIC\OmniCaptcha\Adapters\CloudflareTurnstile\TurnstileAdapter;
 use ByTIC\OmniCaptcha\Adapters\GoogleEnterprise\EnterpriseAdapter;
 use ByTIC\OmniCaptcha\Adapters\GoogleRecaptcha\RecaptchaAdapter;
+use ByTIC\OmniCaptcha\Config\Traits\HasParamsTrait;
+use ByTIC\OmniCaptcha\Manager\Traits\HasClientTrait;
 use InvalidArgumentException;
 use Nip\Container\Container;
 use ReCaptcha\ReCaptcha;
 use Symfony\Component\HttpFoundation\Request;
 
-class CaptchaManager extends RecaptchaManager
+class CaptchaManager
 {
+    use HasParamsTrait;
+    use HasClientTrait;
+
     private $provider;
     private $options;
     private $adapter;
     private $customAdapter = false;
 
-    public function __construct(array $config, ?AdapterInterface $adapter = null)
+    public function __construct(array $config = [], ?AdapterInterface $adapter = null)
     {
         $this->provider = $config['provider'] ?? 'recaptcha';
         if (!in_array($this->provider, ['recaptcha', 'enterprise', 'turnstile'], true)) {
@@ -93,7 +97,7 @@ class CaptchaManager extends RecaptchaManager
 
     public function setSiteKey(?string $siteKey)
     {
-        parent::setSiteKey($siteKey);
+        $this->siteKey = $siteKey;
         $this->options['site_key'] = $siteKey;
         $this->adapter = null;
         $this->customAdapter = false;
@@ -101,7 +105,7 @@ class CaptchaManager extends RecaptchaManager
 
     public function setSecretKey(?string $secretKey)
     {
-        parent::setSecretKey($secretKey);
+        $this->secretKey = $secretKey;
         $this->options['secret_key'] = $secretKey;
         $this->adapter = null;
         $this->customAdapter = false;
@@ -109,7 +113,7 @@ class CaptchaManager extends RecaptchaManager
 
     public function setClient(?ReCaptcha $client): void
     {
-        parent::setClient($client);
+        $this->client = $client;
         if (!$this->customAdapter) {
             $this->adapter = null;
         }
@@ -119,6 +123,22 @@ class CaptchaManager extends RecaptchaManager
     {
         [$data, $remoteIp, $userAgent] = $this->extractRequestData($request, $remoteIp, $userAgent);
         return $this->verify($data[$this->getResponseField()] ?? null, $remoteIp, $userAgent);
+    }
+
+    protected function extractRequestData(array|Request $request, ?string $remoteIp, ?string $userAgent): array
+    {
+        if ($request instanceof Request) {
+            $remoteIp = $remoteIp ?? $request->getClientIp();
+            $userAgent = $userAgent ?? $request->headers->get('User-Agent');
+            $data = $request->request->all();
+            $contentType = explode(';', $request->headers->get('Content-Type', ''))[0];
+            if ($request->getFormat(trim($contentType)) === 'json' && $request->getContent() !== '') {
+                $data = $request->toArray();
+            }
+        } else {
+            $data = $request;
+        }
+        return [$data, $remoteIp, $userAgent];
     }
 
     public function getResponseField(): string

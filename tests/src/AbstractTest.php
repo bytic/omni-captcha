@@ -2,7 +2,7 @@
 
 namespace ByTIC\OmniCaptcha\Tests;
 
-use ByTIC\OmniCaptcha\Utility\GoogleRecaptcha;
+use ByTIC\OmniCaptcha\Utility\OmniCaptcha;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -14,7 +14,7 @@ abstract class AbstractTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        GoogleRecaptcha::setConfig(null);
-        GoogleRecaptcha::setManager(null);
+        OmniCaptcha::setConfig(null);
+        OmniCaptcha::setManager(null);
     }
 }

@@ -3,7 +3,7 @@
 namespace ByTIC\OmniCaptcha\Adapters\GoogleRecaptcha;
 
 use ByTIC\OmniCaptcha\Adapters\AdapterInterface;
-use ByTIC\OmniCaptcha\Adapters\GoogleWidget;
+use ByTIC\OmniCaptcha\Adapters\Google\GoogleWidget;
 use ByTIC\OmniCaptcha\Response;
 use ReCaptcha\ReCaptcha;
 use ReCaptcha\RequestMethod;

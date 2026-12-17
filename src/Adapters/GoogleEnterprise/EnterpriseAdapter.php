@@ -3,7 +3,7 @@
 namespace ByTIC\OmniCaptcha\Adapters\GoogleEnterprise;
 
 use ByTIC\OmniCaptcha\Adapters\AdapterInterface;
-use ByTIC\OmniCaptcha\Adapters\GoogleWidget;
+use ByTIC\OmniCaptcha\Adapters\Google\GoogleWidget;
 use Google\Cloud\RecaptchaEnterprise\V1\Assessment;
 use Google\Cloud\RecaptchaEnterprise\V1\Client\RecaptchaEnterpriseServiceClient;
 use Google\Cloud\RecaptchaEnterprise\V1\CreateAssessmentRequest;

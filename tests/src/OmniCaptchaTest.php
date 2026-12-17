@@ -267,7 +267,7 @@ class OmniCaptchaTest extends TestCase
         class_exists(TurnstileAdapter::class);
         class_exists(EnterpriseAdapter::class);
         class_exists(CaptchaManager::class);
-        class_exists(\ByTIC\OmniCaptcha\Adapters\GoogleWidget::class);
+        class_exists(\ByTIC\OmniCaptcha\Adapters\Google\GoogleWidget::class);
         self::assertFalse(class_exists(\ReCaptcha\ReCaptcha::class, false));
         self::assertFalse(class_exists(\Google\Cloud\RecaptchaEnterprise\V1\Client\RecaptchaEnterpriseServiceClient::class, false));
 

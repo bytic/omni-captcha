@@ -1,6 +1,6 @@
 <?php
 
-namespace ByTIC\OmniCaptcha\Adapters;
+namespace ByTIC\OmniCaptcha\Adapters\Google;
 
 use RuntimeException;
 

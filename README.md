@@ -73,7 +73,7 @@ Both methods return an extensible `ByTIC\OmniCaptcha\Response`, independent of t
 
 The manager delegates widget rendering, response-field selection, and verification to the configured adapter.
 
-Provider implementations live under `Adapters/GoogleRecaptcha`, `Adapters/GoogleEnterprise`, and `Adapters/CloudflareTurnstile`.
+Provider implementations live under `Adapters/GoogleRecaptcha`, `Adapters/GoogleEnterprise`, and `Adapters/CloudflareTurnstile`; shared Google rendering code lives under `Adapters/Google`.
 
 For Nip forms, `ByTIC\OmniCaptcha\Forms\FormHasCaptchaTrait` provides `renderCaptcha()` and `processValidationCaptcha($request)`; the latter accepts a Symfony request or an array and defaults to `$_POST`. Call it from the form's validation hook and render its markup inside the form. It adds a form error when verification fails.
 

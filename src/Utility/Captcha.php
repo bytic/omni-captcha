@@ -1,10 +1,15 @@
 <?php
 
-namespace ByTIC\OmniCaptcha;
+declare(strict_types=1);
 
+namespace ByTIC\OmniCaptcha\Utility;
+
+use ByTIC\OmniCaptcha\CaptchaManager;
+
+/** @mixin CaptchaManager */
 class Captcha
 {
-    private static $manager;
+    private static ?CaptchaManager $manager = null;
 
     public static function getManager(): CaptchaManager
     {

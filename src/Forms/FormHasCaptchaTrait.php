@@ -2,7 +2,7 @@
 
 namespace ByTIC\OmniCaptcha\Forms;
 
-use ByTIC\OmniCaptcha\Captcha;
+use ByTIC\OmniCaptcha\Utility\Captcha;
 use Symfony\Component\HttpFoundation\Request;
 
 trait FormHasCaptchaTrait

@@ -37,7 +37,7 @@ For Google providers, `GOOGLE_RECAPTCHA_MODE` is `checkbox` or `score` (defaults
 
 For Enterprise, grant the application identity permission to create assessments, enable the reCAPTCHA Enterprise API, and configure [Application Default Credentials](https://cloud.google.com/docs/authentication/application-default-credentials). Do not expose credentials or secret keys to the browser.
 
-`ByTIC\OmniCaptcha\Captcha` is the single static facade and manager registry. Applications using the Nip container can register `ByTIC\OmniCaptcha\OmniRecaptchaProvider` and resolve the same manager as `captcha` or the legacy `recaptcha` service. The application configuration repository may override the `omni-captcha` configuration array. Explicit construction is also available:
+`ByTIC\OmniCaptcha\Utility\Captcha` is the static facade and manager registry. The original `ByTIC\OmniCaptcha\Captcha` facade shares the same manager. Applications using the Nip container can register `ByTIC\OmniCaptcha\OmniRecaptchaProvider` and resolve the same manager as `captcha` or the legacy `recaptcha` service. The application configuration repository may override the `omni-captcha` configuration array. Explicit construction is also available:
 
 ```php
 use ByTIC\OmniCaptcha\CaptchaManager;
@@ -55,7 +55,7 @@ $manager = new CaptchaManager([
 Render the widget inside a standard HTML form and verify the Symfony request on the server:
 
 ```php
-use ByTIC\OmniCaptcha\Captcha;
+use ByTIC\OmniCaptcha\Utility\Captcha;
 
 // Inside the form:
 echo Captcha::render();

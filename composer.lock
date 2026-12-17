@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "bc75c237c4ddadc6c40dead46438fe64",
+    "content-hash": "b9099c35d1fb37a14853b701b844fe8e",
     "packages": [
         {
             "name": "brick/math",
@@ -125,6 +125,52 @@
             },
             "time": "2026-11-22T18:57:33+00:00",
             "published-time": "2026-11-22T19:01:29+00:00"
+        },
+        {
+            "name": "bytic/package-base",
+            "version": "1.0.16",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/bytic/package-base.git",
+                "reference": "07c70b19834ee69fad3b6809cf06fb54c08d72db"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/bytic/package-base/zipball/07c70b19834ee69fad3b6809cf06fb54c08d72db",
+                "reference": "07c70b19834ee69fad3b6809cf06fb54c08d72db",
+                "shasum": ""
+            },
+            "require": {
+                "bytic/container": "^1.0 || ^2.0"
+            },
+            "require-dev": {
+                "bytic/orm": "^0.9 || ^1.0",
+                "bytic/phpqatools": "^1.0",
+                "mockery/mockery": "^1.1"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "ByTIC\\PackageBase\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Gabriel Solomon",
+                    "email": "hello@gabrielsolomon.ro"
+                }
+            ],
+            "description": "package-base for bytic library",
+            "homepage": "https://github.com/bytic/package-base",
+            "support": {
+                "issues": "https://github.com/bytic/package-base/issues",
+                "source": "https://github.com/bytic/package-base/tree/1.0.16"
+            },
+            "time": "2025-12-25T18:30:52+00:00"
         },
         {
             "name": "bytic/utility",

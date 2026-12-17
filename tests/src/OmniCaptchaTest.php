@@ -7,8 +7,10 @@ use ByTIC\OmniCaptcha\Adapters\CloudflareTurnstile\TurnstileAdapter;
 use ByTIC\OmniCaptcha\Adapters\GoogleEnterprise\EnterpriseAdapter;
 use ByTIC\OmniCaptcha\Adapters\GoogleRecaptcha\RecaptchaAdapter;
 use ByTIC\OmniCaptcha\CaptchaManager;
-use ByTIC\OmniCaptcha\Captcha;
+use ByTIC\OmniCaptcha\Captcha as LegacyCaptcha;
+use ByTIC\OmniCaptcha\Utility\Captcha;
 use ByTIC\OmniCaptcha\OmniRecaptchaProvider;
+use ByTIC\OmniCaptcha\Utility\PackageConfig;
 use Google\Cloud\RecaptchaEnterprise\V1\Assessment;
 use Google\Cloud\RecaptchaEnterprise\V1\CreateAssessmentRequest;
 use Google\Cloud\RecaptchaEnterprise\V1\RiskAnalysis;
@@ -140,6 +142,9 @@ class OmniCaptchaTest extends TestCase
                 'provider' => 'turnstile',
                 'providers' => ['turnstile' => ['site_key' => 'from-config']],
             ]]));
+            self::assertSame('turnstile', PackageConfig::provider());
+            self::assertSame('from-config', PackageConfig::providerOptions()['site_key']);
+            self::assertSame('fallback', PackageConfig::value('missing', 'fallback'));
             self::assertTrue(CaptchaManager::isConfigured());
             self::assertStringContainsString('from-config', CaptchaManager::fromEnvironment()->render());
         } finally {
@@ -345,6 +350,21 @@ class OmniCaptchaTest extends TestCase
         new CaptchaManager(['provider' => 'enterprise']);
     }
 
+    public function testFacadeNamespacesShareTheManager(): void
+    {
+        $manager = new CaptchaManager(['provider' => 'turnstile']);
+        LegacyCaptcha::setManager($manager);
+        try {
+            self::assertSame($manager, Captcha::getManager());
+            self::assertSame('cf-turnstile-response', Captcha::getResponseField());
+            Captcha::setManager(new CaptchaManager());
+            self::assertSame(Captcha::getManager(), LegacyCaptcha::getManager());
+            self::assertSame('g-recaptcha-response', LegacyCaptcha::getResponseField());
+        } finally {
+            Captcha::setManager(null);
+        }
+    }
+
     public function testCaptchaFacadeUsesConfiguredProvider(): void
     {
         $previous = Container::getInstance();
@@ -385,7 +405,7 @@ class OmniCaptchaTest extends TestCase
             $provider = new OmniRecaptchaProvider();
             $provider->setContainer($container);
             $provider->register();
-            self::assertInstanceOf(CaptchaManager::class, $container->get('captcha'));
+            self::assertSame(Captcha::getManager(), $container->get('captcha'));
             self::assertSame($container->get('captcha'), $container->get('recaptcha'));
         } finally {
             Captcha::setManager(null);

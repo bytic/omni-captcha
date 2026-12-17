@@ -9,6 +9,7 @@ use ByTIC\OmniCaptcha\Adapters\GoogleRecaptcha\RecaptchaAdapter;
 use ByTIC\OmniCaptcha\Config\Config;
 use ByTIC\OmniCaptcha\Config\Traits\HasParamsTrait;
 use ByTIC\OmniCaptcha\Manager\Traits\HasClientTrait;
+use ByTIC\OmniCaptcha\Utility\PackageConfig;
 use InvalidArgumentException;
 use Nip\Container\Container;
 use ReCaptcha\ReCaptcha;
@@ -57,22 +58,27 @@ class CaptchaManager
 
     public static function fromEnvironment(): self
     {
-        $defaults = require dirname(__DIR__) . '/config/omni-captcha.php';
+        return new self(self::resolveConfig());
+    }
+
+    public static function resolveConfig(): array
+    {
+        $defaults = PackageConfig::defaults();
         if (self::hasFrameworkConfig()) {
             $config = config();
-            if ($config->has('omni-captcha')) {
-                $overrides = $config->get('omni-captcha');
+            if ($config->has(OmniRecaptchaProvider::NAME)) {
+                $overrides = $config->get(OmniRecaptchaProvider::NAME);
                 if (is_object($overrides) && method_exists($overrides, 'toArray')) {
                     $overrides = $overrides->toArray();
                 }
                 if (!is_array($overrides)) {
                     throw new InvalidArgumentException('CAPTCHA configuration must be an array.');
                 }
-                return new self(array_replace_recursive($defaults, $overrides));
+                return array_replace_recursive($defaults, $overrides);
             }
             if (!isset($_ENV['CAPTCHA_PROVIDER']) && getenv('CAPTCHA_PROVIDER') === false && Config::canInitFromConfig()) {
                 $legacyConfig = Config::autoInit();
-                return new self([
+                return [
                     'provider' => 'recaptcha',
                     'enabled' => $legacyConfig->isEnabled(),
                     'providers' => [
@@ -81,10 +87,10 @@ class CaptchaManager
                             'secret_key' => $legacyConfig->getSecretKey(),
                         ],
                     ],
-                ]);
+                ];
             }
         }
-        return new self($defaults);
+        return $defaults;
     }
 
     public static function isConfigured(): bool
@@ -92,7 +98,7 @@ class CaptchaManager
         if (isset($_ENV['CAPTCHA_PROVIDER']) || getenv('CAPTCHA_PROVIDER') !== false) {
             return true;
         }
-        return (self::hasFrameworkConfig() && config()->has('omni-captcha'))
+        return (self::hasFrameworkConfig() && config()->has(OmniRecaptchaProvider::NAME))
             || Config::canInitFromConfig();
     }
 

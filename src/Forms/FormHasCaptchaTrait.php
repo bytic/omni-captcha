@@ -2,22 +2,33 @@
 
 namespace ByTIC\OmniCaptcha\Forms;
 
+use ByTIC\OmniCaptcha\Forms\Elements\OmniCaptcha;
 use ByTIC\OmniCaptcha\Utility\Captcha;
-use Psr\Http\Message\ServerRequestInterface;
-use Symfony\Component\HttpFoundation\Request;
 
 trait FormHasCaptchaTrait
 {
-    protected function renderCaptcha(): string
+    private ?OmniCaptcha $captchaElement = null;
+
+    protected function initCaptcha(): void
     {
-        return $this->getCaptchaManager()->render();
+        $this->initOmniCaptcha();
     }
 
-    protected function processValidationCaptcha(array|Request|ServerRequestInterface|null $request = null): void
+    protected function initOmniCaptcha(): void
     {
-        $response = $this->getCaptchaManager()->verifyRequest($request ?? $_POST);
-        if (!$response->isSuccess()) {
-            $this->addError('Eroare validare email. Va rugam sa mai incercati!');
+        if ($this->captchaElement === null) {
+            $this->captchaElement = new OmniCaptcha($this, $this->getCaptchaManager());
+            $this->addElement($this->captchaElement);
+        }
+    }
+
+    protected function getDataFromRequest($request)
+    {
+        parent::getDataFromRequest($request);
+        if ($this->captchaElement !== null) {
+            // ByTIC caches field errors and binds only the registered element name.
+            $this->errorsByField = null;
+            $this->captchaElement->bindRequest($request);
         }
     }
 

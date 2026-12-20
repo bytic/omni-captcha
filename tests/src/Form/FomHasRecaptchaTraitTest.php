@@ -4,11 +4,11 @@ namespace ByTIC\OmniCaptcha\Tests\Form;
 
 use ByTIC\OmniCaptcha\Tests\Fixtures\Forms\ContactForm;
 use ByTIC\OmniCaptcha\Tests\AbstractTest;
+use ByTIC\OmniCaptcha\Forms\Elements\OmniCaptcha;
 use ByTIC\OmniCaptcha\Forms\FomHasRecaptchaTrait;
 use ByTIC\OmniCaptcha\Adapters\AdapterInterface;
 use ByTIC\OmniCaptcha\Captcha;
 use ByTIC\OmniCaptcha\CaptchaManager;
-use ByTIC\OmniCaptcha\Forms\FormHasCaptchaTrait;
 use ByTIC\OmniCaptcha\Response;
 use ReCaptcha\ReCaptcha;
 use Symfony\Component\HttpFoundation\Request;
@@ -23,9 +23,67 @@ class FomHasRecaptchaTraitTest extends AbstractTest
 {
     public function test_initRecaptcha()
     {
-        $form = new ContactForm();
+        $form = new class extends \Nip\Form\AbstractForm {
+            use FomHasRecaptchaTrait;
+
+            public function init()
+            {
+                parent::init();
+                $this->initRecaptcha();
+            }
+        };
         $render = $form->render();
-        self::assertIsString($render);
+        self::assertStringContainsString('id="recaptchaResponse"', $render);
+    }
+
+    public function testCaptchaElementRendersOnlyProviderMarkup(): void
+    {
+        foreach (['recaptcha', 'enterprise', 'turnstile'] as $provider) {
+            $manager = new CaptchaManager([
+                'provider' => $provider,
+                'providers' => [$provider => ['site_key' => 'site', 'mode' => 'checkbox']],
+            ]);
+            Captcha::setManager($manager);
+            $form = new ContactForm();
+            $form->initializeIfNotInitialized();
+            $element = $form->getElement('omniCaptcha');
+            self::assertInstanceOf(OmniCaptcha::class, $element);
+            $element->setValue('<script>untrusted()</script>');
+            $html = $form->render();
+            self::assertStringNotContainsString('recaptchaResponse', $html);
+            self::assertSame(1, substr_count($html, $manager->render()));
+            self::assertStringNotContainsString('untrusted', $html);
+        }
+    }
+
+    public function testFormValidatesWidgetOnceAndReportsFieldErrors(): void
+    {
+        $previous = $_POST;
+        $adapter = $this->createMock(AdapterInterface::class);
+        $adapter->method('getResponseField')->willReturn('cf-turnstile-response');
+        $adapter->expects(self::exactly(4))->method('verify')->willReturnCallback(
+            static fn (string $token) => new Response($token === 'valid')
+        );
+        Captcha::setManager(new CaptchaManager(['provider' => 'turnstile'], $adapter));
+
+        try {
+            $_POST = ['name' => 'Test', 'cf-turnstile-response' => 'valid'];
+            $form = new ContactForm();
+            self::assertTrue($form->validate());
+            unset($_POST['cf-turnstile-response']);
+            self::assertFalse($form->validate());
+            self::assertArrayHasKey('omniCaptcha', $form->getErrorsByField());
+
+            foreach ([[], ['cf-turnstile-response' => 'invalid', 'omniCaptcha' => 'valid']] as $fields) {
+                $_POST = ['name' => 'Test'] + $fields;
+                $form = new ContactForm();
+                self::assertFalse($form->validate());
+                self::assertSame([OmniCaptcha::ERROR_MESSAGE], $form->getErrorsByField()['omniCaptcha']);
+            }
+        } finally {
+            $_POST = $previous;
+            Captcha::setManager(null);
+        }
     }
 
     public function testGenericFormValidationWorksForEachProvider(): void
@@ -50,26 +108,6 @@ class FomHasRecaptchaTraitTest extends AbstractTest
                 return new Response($token === 'valid');
             }
         };
-        $form = new class {
-            use FormHasCaptchaTrait;
-            public $errors = [];
-
-            public function validateCaptcha($request): void
-            {
-                $this->processValidationCaptcha($request);
-            }
-
-            public function captchaMarkup(): string
-            {
-                return $this->renderCaptcha();
-            }
-
-            public function addError($message): void
-            {
-                $this->errors[] = $message;
-            }
-        };
-
         try {
             foreach (['recaptcha' => 'g-recaptcha-response', 'enterprise' => 'g-recaptcha-response', 'turnstile' => 'cf-turnstile-response'] as $provider => $field) {
                 $adapter->field = $field;
@@ -77,15 +115,23 @@ class FomHasRecaptchaTraitTest extends AbstractTest
                     'provider' => $provider,
                     'providers' => [$provider => ['site_key' => 'site', 'mode' => 'checkbox']],
                 ], $adapter));
-                self::assertStringContainsString('site', $form->captchaMarkup());
-                $form->errors = [];
-                $form->validateCaptcha(Request::create('/', 'POST', [$field => 'valid']));
+                $form = new ContactForm();
+                $form->initializeIfNotInitialized();
+                $element = $form->getElement(OmniCaptcha::NAME);
+                self::assertStringContainsString('site', $element->renderElement());
+                $element->validate(Request::create('/', 'POST', [$field => 'valid']));
                 self::assertSame('valid', $adapter->token);
-                self::assertSame([], $form->errors);
-                $form->validateCaptcha([$field => 'invalid']);
-                self::assertCount(1, $form->errors);
-                $form->validateCaptcha([]);
-                self::assertCount(2, $form->errors);
+                self::assertFalse($element->isError());
+
+                foreach ([
+                    [['omniCaptcha' => 'valid'], false],
+                    [[$field => 'invalid', 'omniCaptcha' => 'valid'], true],
+                    [[], true],
+                ] as [$request, $expectedError]) {
+                    $element->bindRequest($request);
+                    $element->validate();
+                    self::assertSame($expectedError, $element->isError());
+                }
             }
         } finally {
             Captcha::setManager(null);

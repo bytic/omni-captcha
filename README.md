@@ -75,7 +75,9 @@ The manager delegates widget rendering, response-field selection, and verificati
 
 Provider implementations live under `Adapters/GoogleRecaptcha`, `Adapters/GoogleEnterprise`, and `Adapters/CloudflareTurnstile`; shared Google rendering code lives under `Adapters/Google`.
 
-For Nip forms, `ByTIC\OmniCaptcha\Forms\FormHasCaptchaTrait` provides `renderCaptcha()` and `processValidationCaptcha($request)`; the latter accepts a Symfony request or an array and defaults to `$_POST`. Call it from the form's validation hook and render its markup inside the form. It adds a form error when verification fails.
+For ByTIC (Nip) forms, use `ByTIC\OmniCaptcha\Forms\FormHasCaptchaTrait`. Call `$this->initOmniCaptcha()` in `init()` to register the widget as `omniCaptcha` for every provider. The form renderer includes it automatically.
+
+ByTIC renders and validates the element automatically. Call `$form->validate()` as usual. If you override `processValidation()`, call `parent::processValidation()` so ByTIC validates the elements. Failed verification adds an error under `omniCaptcha`.
 
 Score-based widgets obtain a fresh token when the form is submitted. They require JavaScript, `requestSubmit`, and one CAPTCHA widget per form. On a client-side error the form is not submitted and a `captcha-error` event is dispatched on the form. If using a content security policy, permit the relevant provider scripts and the inline initialization script. Custom JavaScript/AJAX submissions must obtain and submit a fresh token themselves.
 

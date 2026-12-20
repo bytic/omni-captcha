@@ -2,7 +2,7 @@
 
 namespace ByTIC\OmniCaptcha\Tests\Fixtures\Forms;
 
-use ByTIC\OmniCaptcha\Forms\FomHasRecaptchaTrait;
+use ByTIC\OmniCaptcha\Forms\FormHasCaptchaTrait;
 
 /**
  * Class ContactForm
@@ -10,18 +10,19 @@ use ByTIC\OmniCaptcha\Forms\FomHasRecaptchaTrait;
  */
 class ContactForm extends \Nip\Form\AbstractForm
 {
-    use FomHasRecaptchaTrait;
+    use FormHasCaptchaTrait;
 
     public function init()
     {
         parent::init();
 
+        $this->setMethod('post');
         $this->setAttrib('id', 'contact-form');
 
         $this->addInput('name', 'name', true);
 
         $this->addButton('send', 'send');
 
-        $this->initRecaptcha();
+        $this->initOmniCaptcha();
     }
 }

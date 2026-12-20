@@ -124,7 +124,6 @@
       <path value="$PROJECT_DIR$/vendor/bytic/package-base" />
     </include_path>
   </component>
-  <component name="PhpProjectSharedConfiguration" php_language_level="7.0" />
   <component name="PhpStan">
     <PhpStan_settings>
       <phpstan_by_interpreter asDefaultInterpreter="true" interpreter_id="5662dbb9-0622-49ed-aff7-6e124230f17c" timeout="60000" />
